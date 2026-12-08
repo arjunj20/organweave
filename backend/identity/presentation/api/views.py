@@ -3,12 +3,14 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
+from django.conf import settings
 
 
 
-from identity.presentation.api.serializers import LoginSerializer, GetUserSerializer, RefreshAccessSerializer, LogoutSerializer
+from identity.presentation.api.serializers import LoginSerializer, GetUserSerializer, RefreshAccessSerializer, LogoutSerializer, ForgotPasswordSerializer, ResetPasswordSerializer
 from identity.application.dto.login_dto import LoginDto
 from identity.application.use_cases.login_user import LoginUser
+from identity.application.use_cases.forgot_password import ForgotPassword
 from identity.application.use_cases.get_user import GetUser
 from identity.infrastructure.persistence.repositories import DjangoUserRepository
 from identity.infrastructure.authentication.password_verifier import DjangoPasswordVerifier
@@ -16,6 +18,11 @@ from identity.infrastructure.authentication.jwt_provider import DjangoTokenProvi
 from identity.application.use_cases.refresh_access_token import RefreshAccessToken
 from identity.application.exception import InvalidRefreshTokenError
 from identity.application.use_cases.logout_user import LogoutUser
+from identity.infrastructure.authentication.reset_token_provider import DjangoResetToken
+from identity.infrastructure.authentication.token_hash_provider import DjangoTokenHash
+from identity.infrastructure.authentication.reset_token_repo import DjangoResetTokenRepository
+from identity.infrastructure.authentication.send_email import DjangoEmailSender
+from identity.application.use_cases.reset_password import ResetPassword
 
 class LoginView(APIView):
 
@@ -154,6 +161,75 @@ class LogoutView(APIView):
                 return Response(
                     {"detail": str(exc)},
                     status=status.HTTP_401_UNAUTHORIZED
+                )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+class ForgotPasswordView(APIView):
+
+    permission_classes=[AllowAny]
+
+    def post(self, request):
+
+        data = request.data
+
+        serializer = ForgotPasswordSerializer(data=data)
+
+        if serializer.is_valid():
+            user_repository = DjangoUserRepository()
+            token = DjangoResetToken()
+            token_hasher = DjangoTokenHash()
+            reset_token_repository = DjangoResetTokenRepository()
+            send_email = DjangoEmailSender()
+
+            result = ForgotPassword(
+                user_repository=user_repository, 
+                generate_reset_token=token, 
+                token_hasher=token_hasher, 
+                reset_token_repository=reset_token_repository,
+                email_sender=send_email,
+                frontend_url= settings.FRONTEND_URL
+
+                )
+
+            result.execute(
+                email=serializer.validated_data["email"]
+            )
+            return Response(
+                    {
+                        "message": "If an eligible account exists, password reset instructions will be sent."
+                    },
+                    status=status.HTTP_200_OK
+            )
+        return Response(
+            serializer.errors, status=status.HTTP_400_BAD_REQUEST
+        )
+
+class ResetPasswordView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+
+        serializer = ResetPasswordSerializer(data=request.data)
+
+        if serializer.is_valid():
+            token_hasher = DjangoTokenHash()
+            reset_token_repository = DjangoResetTokenRepository()
+            reset_password = ResetPassword(token_hasher=token_hasher, reset_token_repository=reset_token_repository)
+
+            try:
+                reset_password.execute(token=serializer.validated_data["token"], new_password=serializer.validated_data["new_password"])
+
+                
+                return Response(
+                    {"message": "the password changed successfully"},
+                        status=status.HTTP_200_OK
+                    )
+            except ValueError as exc:
+                return Response(
+                    {"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST
                 )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
