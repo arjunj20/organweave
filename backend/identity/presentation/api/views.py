@@ -4,6 +4,9 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
 from django.conf import settings
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from datetime import timedelta
 
 
 
@@ -24,53 +27,148 @@ from identity.infrastructure.authentication.reset_token_repo import DjangoResetT
 from identity.infrastructure.authentication.send_email import DjangoEmailSender
 from identity.application.use_cases.reset_password import ResetPassword
 
+
+
+def set_refresh_cookie(response, refresh_token):
+    lifetime = settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
+
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        max_age=int(lifetime.total_seconds()),
+        httponly=True,
+        secure=not settings.DEBUG,
+        samesite="Lax",
+        path="/api/identity/",
+    )
+
+    return response
+
+
+def clear_refresh_cookie(response):
+    response.delete_cookie(
+        key="refresh_token",
+        path="/api/identity/",
+        samesite="Lax",
+    )
+
+    return response
+
+
+class CsrfCookieView(APIView):
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @method_decorator(ensure_csrf_cookie)
+    def get(self, request):
+        return Response(
+            {"message": "CSRF cookie set"},
+            status=status.HTTP_200_OK
+        )
+
+
 class LoginView(APIView):
 
     permission_classes = [AllowAny]
+    authentication_classes = []
 
+    @method_decorator(csrf_protect)
     def post(self, request):
 
-        data = request.data
-        serializer = LoginSerializer(data=data)
+        serializer = LoginSerializer(data=request.data)
 
-        if serializer.is_valid():
-
-            email = serializer.validated_data["email"]
-            password = serializer.validated_data["password"]
-
-            login_dto = LoginDto(email= email, password= password)
-
-            user_repository = DjangoUserRepository()
-            Password_verifier = DjangoPasswordVerifier()
-            token_provider = DjangoTokenProvider()
-
-            r =  LoginUser(
-                user_repository=user_repository,
-                password_verifier=Password_verifier,
-                token_provider=token_provider
-            )
-            result = r.execute(login_dto)
-
-            user = result["user"]
-
+        if not serializer.is_valid():
             return Response(
-                {
-                    "message": "Login Successful",
-                    "user": {
-                        "id": str(user.id),
-                        "email": user.email,
-
-                        "first_name": user.first_name,
-                        "last_name": user.last_name,
-                                            "role_name": user.role_name
-                    },
-                    "tokens": result["tokens"]
-                },
-                status=status.HTTP_200_OK
+                serializer.errors,
+                status=status.HTTP_400_BAD_REQUEST
             )
-        else:
 
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        login_dto = LoginDto(
+            email=serializer.validated_data["email"],
+            password=serializer.validated_data["password"]
+        )
+
+        result = LoginUser(
+            user_repository=DjangoUserRepository(),
+            password_verifier=DjangoPasswordVerifier(),
+            token_provider=DjangoTokenProvider()
+        ).execute(login_dto)
+
+        user = result["user"]
+        tokens = result["tokens"]
+
+        response = Response(
+            {
+                "message": "Login Successful",
+                "user": {
+                    "id": str(user.id),
+                    "email": user.email,
+                    "first_name": user.first_name,
+                    "last_name": user.last_name,
+                    "role_name": user.role_name
+                },
+                "tokens": {
+                    "access": tokens["access"]
+                }
+            },
+            status=status.HTTP_200_OK
+        )
+
+        return set_refresh_cookie(response, tokens["refresh"])
+
+
+
+
+
+
+# class LoginView(APIView):
+
+#     permission_classes = [AllowAny]
+
+#     def post(self, request):
+
+#         data = request.data
+#         serializer = LoginSerializer(data=data)
+
+#         if serializer.is_valid():
+
+#             email = serializer.validated_data["email"]
+#             password = serializer.validated_data["password"]
+
+#             login_dto = LoginDto(email= email, password= password)
+
+#             user_repository = DjangoUserRepository()
+#             Password_verifier = DjangoPasswordVerifier()
+#             token_provider = DjangoTokenProvider()
+
+#             r =  LoginUser(
+#                 user_repository=user_repository,
+#                 password_verifier=Password_verifier,
+#                 token_provider=token_provider
+#             )
+#             result = r.execute(login_dto)
+
+#             user = result["user"]
+
+#             return Response(
+#                 {
+#                     "message": "Login Successful",
+#                     "user": {
+#                         "id": str(user.id),
+#                         "email": user.email,
+
+#                         "first_name": user.first_name,
+#                         "last_name": user.last_name,
+#                                             "role_name": user.role_name
+#                     },
+#                     "tokens": result["tokens"]
+#                 },
+#                 status=status.HTTP_200_OK
+#             )
+#         else:
+
+#             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class CurrentUserView(APIView):
 
@@ -99,70 +197,157 @@ class CurrentUserView(APIView):
 
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+# class RefreshAccessTokenView(APIView):
+
+#     permission_classes = [AllowAny]
+
+#     def post(self, request):
+
+#         serializer = RefreshAccessSerializer(data=request.data)
+
+#         if serializer.is_valid():
+
+#             token_provider = DjangoTokenProvider()
+
+#             refresh_access_token = RefreshAccessToken(
+#                 token_provider=token_provider
+#             )
+
+#             try:
+#                 result = refresh_access_token.execute(
+#                     refresh_token=serializer.validated_data["refresh"]
+#                 )
+
+#                 return Response(
+#                     result,
+#                     status=status.HTTP_200_OK
+#                 )
+
+#             except InvalidRefreshTokenError as exc:
+#                 return Response(
+#                     {"detail": str(exc)},
+#                     status=status.HTTP_401_UNAUTHORIZED
+#                 )
+
+#         return Response(
+#             serializer.errors,
+#             status=status.HTTP_400_BAD_REQUEST
+#         )
+
+
 class RefreshAccessTokenView(APIView):
 
     permission_classes = [AllowAny]
+    authentication_classes = []
 
+    @method_decorator(csrf_protect)
     def post(self, request):
 
-        serializer = RefreshAccessSerializer(data=request.data)
+        refresh_token = request.COOKIES.get("refresh_token")
 
-        if serializer.is_valid():
-
-            token_provider = DjangoTokenProvider()
-
-            refresh_access_token = RefreshAccessToken(
-                token_provider=token_provider
+        if not refresh_token:
+            return Response(
+                {"detail": "Refresh token not found"},
+                status=status.HTTP_401_UNAUTHORIZED
             )
 
-            try:
-                result = refresh_access_token.execute(
-                    refresh_token=serializer.validated_data["refresh"]
-                )
-
-                return Response(
-                    result,
-                    status=status.HTTP_200_OK
-                )
-
-            except InvalidRefreshTokenError as exc:
-                return Response(
-                    {"detail": str(exc)},
-                    status=status.HTTP_401_UNAUTHORIZED
-                )
-
-        return Response(
-            serializer.errors,
-            status=status.HTTP_400_BAD_REQUEST
+        refresh_access_token = RefreshAccessToken(
+            token_provider=DjangoTokenProvider()
         )
 
-class LogoutView(APIView):
-    permission_classes = [AllowAny]
+        try:
+            result = refresh_access_token.execute(
+                refresh_token=refresh_token
+            )
 
+            return Response(
+                result,
+                status=status.HTTP_200_OK
+            )
+
+        except InvalidRefreshTokenError as exc:
+            response = Response(
+                {"detail": str(exc)},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+            return clear_refresh_cookie(response)
+
+
+
+
+
+
+# class LogoutView(APIView):
+#     permission_classes = [AllowAny]
+
+#     def post(self, request):
+
+#         data = request.data
+#         serializer = LogoutSerializer(data=data)
+
+#         if serializer.is_valid():
+#             token_provider = DjangoTokenProvider()
+#             logout_user = LogoutUser(token_provider=token_provider)            
+#             try:
+#                 result = logout_user.execute(
+#                     refresh_token=serializer.validated_data["refresh"]
+#                 )
+
+#                 return Response(
+#                     result,
+#                     status=status.HTTP_200_OK
+#                 )
+
+#             except InvalidRefreshTokenError as exc:
+#                 return Response(
+#                     {"detail": str(exc)},
+#                     status=status.HTTP_401_UNAUTHORIZED
+#                 )
+#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class LogoutView(APIView):
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @method_decorator(csrf_protect)
     def post(self, request):
 
-        data = request.data
-        serializer = LogoutSerializer(data=data)
+        refresh_token = request.COOKIES.get("refresh_token")
 
-        if serializer.is_valid():
-            token_provider = DjangoTokenProvider()
-            logout_user = LogoutUser(token_provider=token_provider)            
-            try:
-                result = logout_user.execute(
-                    refresh_token=serializer.validated_data["refresh"]
-                )
+        if not refresh_token:
+            response = Response(
+                {"message": "Logged out successfully"},
+                status=status.HTTP_200_OK
+            )
+            return clear_refresh_cookie(response)
 
-                return Response(
-                    result,
-                    status=status.HTTP_200_OK
-                )
+        logout_user = LogoutUser(
+            token_provider=DjangoTokenProvider()
+        )
 
-            except InvalidRefreshTokenError as exc:
-                return Response(
-                    {"detail": str(exc)},
-                    status=status.HTTP_401_UNAUTHORIZED
-                )
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = logout_user.execute(
+                refresh_token=refresh_token
+            )
+
+            response = Response(
+                result,
+                status=status.HTTP_200_OK
+            )
+
+            return clear_refresh_cookie(response)
+
+        except InvalidRefreshTokenError as exc:
+            response = Response(
+                {"detail": str(exc)},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+            return clear_refresh_cookie(response)
+
 
 
 

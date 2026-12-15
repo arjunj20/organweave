@@ -1,7 +1,8 @@
 from django.urls import path
-from identity.presentation.api.views import LoginView, CurrentUserView, RefreshAccessTokenView, LogoutView, ForgotPasswordView, ResetPasswordView
+from identity.presentation.api.views import LoginView, CurrentUserView, RefreshAccessTokenView, LogoutView, ForgotPasswordView, ResetPasswordView, CsrfCookieView
 
 urlpatterns = [
+    path("csrf/", CsrfCookieView.as_view(), name="csrf-cookie"),
     path("login/", LoginView.as_view(), name="login"),
     path("me/", CurrentUserView.as_view(), name="current-user"),
      path("refresh/", RefreshAccessTokenView.as_view(), name="refresh-token"),
