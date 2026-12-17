@@ -1,3 +1,4 @@
+
 from identity.domain.interfaces.userrepository import UserRepository
 from identity.domain.entities.user import User as UserEntity
 from identity.models import User as DjangoUser
@@ -29,6 +30,20 @@ class DjangoUserRepository(UserRepository):
         
         return UserCredentials(user= self.to_entity(user), password_hash= user.password)
 
+    def create(self, user, password):
+        user_obj = DjangoUser.objects.create_user(
+            email=user.email,
+            password=password,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            phone=user.phone,
+            role_name=user.role_name,
+            is_active=user.is_active,
+            email_verified=user.email_verified
+        )
+
+        return self.to_entity(user_obj)
+    
     @staticmethod
     def to_entity(user):
         return UserEntity(

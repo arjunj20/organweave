@@ -36,6 +36,8 @@ class RegisterHospitalSerializer(serializers.Serializer):
 
     official_name = serializers.CharField(max_length=255)
     registration_id = serializers.CharField(max_length=100)
+    coordinator_email = serializers.EmailField(max_length=255)
+
 
     location = HospitalLocationSerializer()
 

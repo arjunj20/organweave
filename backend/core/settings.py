@@ -86,6 +86,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'identity',
     'hospital',
+    'invitation',
     'rest_framework_simplejwt.token_blacklist',
     
 ]
