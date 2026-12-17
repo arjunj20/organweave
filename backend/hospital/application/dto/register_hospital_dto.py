@@ -36,4 +36,5 @@ class RegisterHospitalDTO:
     registration_id: str
     location: HospitalLocationDTO
     contact_info: HospitalContactInfoDTO
+    coordinator_email: str
     contact_person: HospitalContactPersonDTO | None = None

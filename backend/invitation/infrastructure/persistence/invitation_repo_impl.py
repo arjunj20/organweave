@@ -1,0 +1,81 @@
+from invitation.domain.entities.invitation import (
+    Invitation as InvitationEntity,
+    InvitationStatus
+)
+from invitation.domain.interfaces.invitation_repository import InvitationRepository
+from invitation.models import Invitation as InvitationModel
+from django.utils import timezone
+
+
+
+class DjangoInvitationRepository(InvitationRepository):
+
+    def create(self, invitation: InvitationEntity) -> InvitationEntity:
+
+        invitation_obj = InvitationModel.objects.create(
+            id=invitation.id,
+            email=invitation.email,
+            role_name=invitation.role_name,
+            hospital_id=invitation.hospital_id,
+            token_hash=invitation.token_hash,
+            status=invitation.status.value,
+            expires_at=invitation.expires_at,
+            last_sent_at=invitation.last_sent_at,
+            accepted_at=invitation.accepted_at,
+            revoked_at=invitation.revoked_at,
+            revoked_by_id=invitation.revoked_by_id,
+            invited_by_id=invitation.invited_by
+        )
+
+        return InvitationEntity(
+            id=invitation_obj.id,
+            email=invitation_obj.email,
+            role_name=invitation_obj.role_name,
+            hospital_id=invitation_obj.hospital_id,
+            token_hash=invitation_obj.token_hash,
+            status=InvitationStatus(invitation_obj.status),
+            created_at=invitation_obj.created_at,
+            updated_at=invitation_obj.updated_at,
+            expires_at=invitation_obj.expires_at,
+            last_sent_at=invitation_obj.last_sent_at,
+            accepted_at=invitation_obj.accepted_at,
+            revoked_at=invitation_obj.revoked_at,
+            revoked_by_id=invitation_obj.revoked_by_id,
+            invited_by=invitation_obj.invited_by_id
+        )
+
+    def get_invitation_details(self, token_hash: str):
+
+        invitation_obj = InvitationModel.objects.filter(token_hash=token_hash).select_related("hospital").first()
+
+        if invitation_obj is None:
+            return None
+
+        return InvitationEntity(
+            id=invitation_obj.id,
+            email=invitation_obj.email,
+            role_name=invitation_obj.role_name,
+            hospital_id=invitation_obj.hospital_id,
+            hospital_name=invitation_obj.hospital.official_name,
+            token_hash=invitation_obj.token_hash,
+            status=InvitationStatus(invitation_obj.status),
+            created_at=invitation_obj.created_at,
+            updated_at=invitation_obj.updated_at,
+            expires_at=invitation_obj.expires_at,
+            last_sent_at=invitation_obj.last_sent_at,
+            accepted_at=invitation_obj.accepted_at,
+            revoked_at=invitation_obj.revoked_at,
+            revoked_by_id=invitation_obj.revoked_by_id,
+            invited_by=invitation_obj.invited_by_id
+        )
+
+
+    def mark_as_accepted(self, invitation_id):
+        return InvitationModel.objects.filter(
+            id=invitation_id,
+            status="PENDING"
+        ).update(
+            status="ACCEPTED",
+            accepted_at=timezone.now(),
+            updated_at=timezone.now()
+        )

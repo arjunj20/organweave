@@ -55,4 +55,30 @@ class ResetPasswordSerializer(serializers.Serializer):
 
         return data
 
-    
+
+
+
+class RegisterInvitedUserSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    first_name = serializers.CharField(max_length=100)
+    last_name = serializers.CharField(max_length=100)
+    phone = serializers.CharField(max_length=20)
+    password = serializers.CharField(
+        write_only=True,
+        min_length=8,
+        style={"input_type": "password"}
+    )
+    confirm_password = serializers.CharField(
+        write_only=True,
+        style={"input_type": "password"}
+    )
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({
+                "confirm_password": "Passwords do not match."
+            })
+
+        attrs.pop("confirm_password")
+
+        return attrs

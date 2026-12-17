@@ -10,7 +10,7 @@ from datetime import timedelta
 
 
 
-from identity.presentation.api.serializers import LoginSerializer, GetUserSerializer, RefreshAccessSerializer, LogoutSerializer, ForgotPasswordSerializer, ResetPasswordSerializer
+from identity.presentation.api.serializers import LoginSerializer, GetUserSerializer, RefreshAccessSerializer, LogoutSerializer, ForgotPasswordSerializer, ResetPasswordSerializer, RegisterInvitedUserSerializer
 from identity.application.dto.login_dto import LoginDto
 from identity.application.use_cases.login_user import LoginUser
 from identity.application.use_cases.forgot_password import ForgotPassword
@@ -26,6 +26,20 @@ from identity.infrastructure.authentication.token_hash_provider import DjangoTok
 from identity.infrastructure.authentication.reset_token_repo import DjangoResetTokenRepository
 from identity.infrastructure.authentication.send_email import DjangoEmailSender
 from identity.application.use_cases.reset_password import ResetPassword
+
+
+from identity.application.dto.register_invited_user_dto import RegisterInvitedUserDTO
+from identity.application.use_cases.register_invited_user import RegisterInvitedUser
+from identity.infrastructure.persistence.repositories import DjangoUserRepository
+
+from hospital.infrastructure.persistence.django_user_hospital_repository import DjangoUserHospitalRepository
+
+from invitation.infrastructure.persistence.invitation_repo_impl import DjangoInvitationRepository
+
+from invitation.application.use_cases.verify_invitation import  VerifyInvitation
+from invitation.infrastructure.security.invitation_token_hash import DjangoInvitationTokenHash
+from invitation.infrastructure.persistence.invitation_repo_impl import DjangoInvitationRepository
+
 
 
 
@@ -419,7 +433,64 @@ class ResetPasswordView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+class RegisterInvitedUserView(APIView):
 
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+
+        serializer = RegisterInvitedUserSerializer(data=request.data)
+
+        serializer.is_valid(raise_exception=True)
+
+        data = serializer.validated_data
+
+        register_dto = RegisterInvitedUserDTO(
+            token=data["token"],
+            first_name=data["first_name"],
+            last_name=data["last_name"],
+            phone=data["phone"],
+            password=data["password"]
+        )
+        user_repository = DjangoUserRepository()
+        user_hospital_repository = DjangoUserHospitalRepository()
+        invitation_repository = DjangoInvitationRepository()
+
+        token_hash_provider = DjangoInvitationTokenHash()
+        invitation_verify_use_case = VerifyInvitation(
+            token_hash_provider=token_hash_provider,
+            invitation_repo=invitation_repository
+        )
+
+        use_case = RegisterInvitedUser(
+            user_repository=user_repository,
+            user_hospital_repository=user_hospital_repository,
+            invitation_repository=invitation_repository,
+            invitation_verify_use_case=invitation_verify_use_case
+        )
+
+        try:
+            user = use_case.execute(register_dto)
+
+            return Response(
+                {
+                    "message": "Registration completed successfully.",
+                    "user": {
+                        "id": str(user.id),
+                        "email": user.email,
+                        "first_name": user.first_name,
+                        "last_name": user.last_name,
+                        "role_name": user.role_name
+                    }
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        except Exception as error:
+            return Response(
+                {"error": str(error)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
 
 
