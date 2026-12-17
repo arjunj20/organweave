@@ -7,6 +7,8 @@ from django.utils import timezone
 
 from invitation.domain.entities.invitation import (Invitation,InvitationStatus)
 
+from django.db import transaction
+
 
 class CreateInvitation:
 
@@ -16,7 +18,7 @@ class CreateInvitation:
         self.token_hash_provider = token_hash_provider
         self.invitation_repository = invitation_repository
         self.email_sender = email_sender
-
+    @transaction.atomic
     def execute(self):
         token = self.token_provider.generate_invitation_token()
         token_hash = self.token_hash_provider.hash_token(token)
@@ -40,9 +42,15 @@ class CreateInvitation:
         )
         saved_invitation = self.invitation_repository.create(invitation)
 
-        invitation_url = (f"{settings.FRONTEND_URL}/accept-invitation?token={token}")
-        self.email_sender.send_invitation_email(
-            email=saved_invitation.email,
-            invitation_url=invitation_url
+        invitation_url = (
+            f"{settings.FRONTEND_URL}/accept-invitation?token={token}"
         )
+
+        transaction.on_commit(
+            lambda: self.email_sender.send_invitation_email(
+                email=saved_invitation.email,
+                invitation_url=invitation_url
+            )
+        )
+
         return saved_invitation
