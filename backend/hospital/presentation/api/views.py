@@ -2,6 +2,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
 
 from .serializers import RegisterHospitalSerializer
 
@@ -19,22 +20,30 @@ from hospital.infrastructure.persistence.repositories import DjangoHospitalRepos
 from hospital.infrastructure.services.hospital_code_generator import DjangoHospitalCodeGenerator
 
 
+from invitation.infrastructure.security.invitation_token_provider import DjangoInvitationTokenProvider
+from invitation.infrastructure.security.invitation_token_hash import DjangoInvitationTokenHash
+from invitation.infrastructure.persistence.invitation_repo_impl import DjangoInvitationRepository
+from invitation.infrastructure.email.django_invitation_email_sender import DjangoInvitationEmailSender
+from invitation.application.use_cases.create_invitation import CreateInvitation
+
 class RegisterHospitalView(APIView):
+
+    permission_classes = [IsAuthenticated]
 
     def post(self, request):
 
-        # 1. Validate incoming request
-        serializer = RegisterHospitalSerializer(data=request.data)
-
-        if serializer.is_valid():
-            validated_data = serializer.validated_data
-        else:
+        # Only System Admin can register hospitals.
+        if request.user.role_name != "system_admin":
             return Response(
-                serializer.errors,
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "You are not allowed to register hospitals."},
+                status=status.HTTP_403_FORBIDDEN
             )
 
-        # 2. Convert location data into DTO
+        serializer = RegisterHospitalSerializer(data=request.data)
+
+        serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
+
         location_data = validated_data["location"]
 
         location_dto = HospitalLocationDTO(
@@ -49,7 +58,6 @@ class RegisterHospitalView(APIView):
             longitude=location_data["longitude"],
         )
 
-        # 3. Convert contact information into DTO
         contact_info_data = validated_data["contact_info"]
 
         contact_info_dto = HospitalContactInfoDTO(
@@ -57,7 +65,6 @@ class RegisterHospitalView(APIView):
             official_phone=contact_info_data["official_phone"],
         )
 
-        # 4. Convert optional contact person into DTO
         contact_person_data = validated_data.get("contact_person")
 
         contact_person_dto = None
@@ -70,31 +77,48 @@ class RegisterHospitalView(APIView):
                 phone=contact_person_data["phone"],
             )
 
-        # 5. Create the main registration DTO
         dto = RegisterHospitalDTO(
             official_name=validated_data["official_name"],
             registration_id=validated_data["registration_id"],
             location=location_dto,
             contact_info=contact_info_dto,
+            coordinator_email=validated_data["coordinator_email"],
             contact_person=contact_person_dto,
         )
 
-        # 6. Create dependencies
+        # Hospital dependencies
         repository = DjangoHospitalRepository()
         code_generator = DjangoHospitalCodeGenerator()
 
-        # 7. Create and execute use case
+        # Invitation dependencies
+        token_provider = DjangoInvitationTokenProvider()
+        token_hash_provider = DjangoInvitationTokenHash()
+        invitation_repository = DjangoInvitationRepository()
+        email_sender = DjangoInvitationEmailSender()
+
+        def create_invitation(invitation_dto):
+            return CreateInvitation(
+                invitation_dto=invitation_dto,
+                token_provider=token_provider,
+                token_hash_provider=token_hash_provider,
+                invitation_repository=invitation_repository,
+                email_sender=email_sender,
+            )
+
         use_case = RegisterHospital(
             hospital_repository=repository,
             hospital_code_generator=code_generator,
+            create_invitation_use_case=create_invitation,
         )
 
-        hospital = use_case.execute(dto)
+        hospital = use_case.execute(
+            dto=dto,
+            invited_by=request.user.id,
+        )
 
-        # 8. Return response
         return Response(
             {
-                "message": "Hospital registered successfully",
+                "message": "Hospital registered successfully. Coordinator invitation has been created.",
                 "hospital": {
                     "id": str(hospital.id),
                     "hospital_code": hospital.hospital_code,

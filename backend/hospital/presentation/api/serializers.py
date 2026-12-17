@@ -43,4 +43,4 @@ class RegisterHospitalSerializer(serializers.Serializer):
 
     contact_info = HospitalContactInfoSerializer()
 
-    contact_person = HospitalContactPersonSerializer(required=False)
+    contact_person = HospitalContactPersonSerializer(required=False, allow_null=True)

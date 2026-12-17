@@ -11,6 +11,8 @@ from hospital.domain.entities.hospital_contact_person import HospitalContactPers
 
 from hospital.domain.interfaces.hospital_repository import HospitalRepository
 from hospital.domain.interfaces.hospital_code_generator import HospitalCodeGenerator
+from django.db import transaction
+from invitation.application.dto.create_invtation_dto import CreateInvitationDTO
 
 
 class RegisterHospital:
@@ -19,16 +21,17 @@ class RegisterHospital:
         self,
         hospital_repository: HospitalRepository,
         hospital_code_generator: HospitalCodeGenerator,
+        create_invitation_use_case,
     ):
         self.hospital_repository = hospital_repository
         self.hospital_code_generator = hospital_code_generator
+        self.create_invitation_use_case = create_invitation_use_case
 
-    def execute(self, dto: RegisterHospitalDTO):
+    @transaction.atomic
+    def execute(self, dto: RegisterHospitalDTO, invited_by):
 
         current_time = datetime.now(timezone.utc)
-
         hospital_id = uuid4()
-
         hospital = Hospital(
             id=hospital_id,
             hospital_code=self.hospital_code_generator.generate(),
@@ -38,7 +41,6 @@ class RegisterHospital:
             created_at=current_time,
             updated_at=current_time,
         )
-
         location = HospitalLocation(
             id=uuid4(),
             hospital_id=hospital_id,
@@ -64,7 +66,6 @@ class RegisterHospital:
         contact_person = None
 
         if dto.contact_person is not None:
-
             contact_person = HospitalContactPerson(
                 id=uuid4(),
                 hospital_id=hospital_id,
@@ -75,9 +76,23 @@ class RegisterHospital:
                 created_at=current_time,
             )
 
-        return self.hospital_repository.register_hospital(
+        saved_hospital = self.hospital_repository.register_hospital(
             hospital=hospital,
             location=location,
             contact_info=contact_info,
             contact_person=contact_person,
         )
+
+        invitation_dto = CreateInvitationDTO(
+            email=dto.coordinator_email,
+            role_name="transplant_coordinator",
+            hospital_id=hospital_id,
+            invited_by=invited_by,
+        )
+        invitation_use_case = self.create_invitation_use_case(
+            invitation_dto
+        )
+
+        invitation_use_case.execute()
+
+        return saved_hospital
