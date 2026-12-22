@@ -19,3 +19,6 @@ class UserRepository(ABC):
     @abstractmethod
     def create(self, user: UserEntiy, password: str):
         pass
+    @abstractmethod
+    def has_active_hospital(self, user_id):
+        pass

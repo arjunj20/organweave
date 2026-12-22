@@ -1,5 +1,5 @@
 from rest_framework import serializers
-
+from hospital.models import Hospital, HospitalLocation, HospitalContactPerson
 
 class HospitalLocationSerializer(serializers.Serializer):
 
@@ -44,3 +44,76 @@ class RegisterHospitalSerializer(serializers.Serializer):
     contact_info = HospitalContactInfoSerializer()
 
     contact_person = HospitalContactPersonSerializer(required=False, allow_null=True)
+
+class HospitalListSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Hospital
+        fields = [
+            "id",
+            "hospital_code",
+            "official_name",
+            "registration_id",
+            "status",
+            "created_at",
+        ]
+
+class HospitalLocationDetailSerializer(serializers.ModelSerializer):
+
+    latitude = serializers.SerializerMethodField()
+    longitude = serializers.SerializerMethodField()
+
+    class Meta:
+        model = HospitalLocation
+        fields = [
+            "country",
+            "state",
+            "district",
+            "city",
+            "postal_code",
+            "address_line_1",
+            "address_line_2",
+            "latitude",
+            "longitude",
+        ]
+
+    def get_latitude(self, obj):
+        return obj.location.y if obj.location else None
+
+    def get_longitude(self, obj):
+        return obj.location.x if obj.location else None
+
+
+class HospitalDetailSerializer(serializers.ModelSerializer):
+
+    location = HospitalLocationDetailSerializer(read_only=True)
+    contact_info = HospitalContactInfoSerializer(read_only=True)
+    contact_person = serializers.SerializerMethodField()
+    coordinator = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Hospital
+        fields = [
+            "id",
+            "hospital_code",
+            "official_name",
+            "registration_id",
+            "status",
+            "created_at",
+            "updated_at",
+            "location",
+            "contact_info",
+            "contact_person",
+            "coordinator",
+        ]
+
+    def get_contact_person(self, obj):
+        try:
+            contact_person = obj.contact_person
+        except HospitalContactPerson.DoesNotExist:
+            return None
+
+        return HospitalContactPersonSerializer(contact_person).data
+
+    def get_coordinator(self, obj):
+        return self.context.get("coordinator")

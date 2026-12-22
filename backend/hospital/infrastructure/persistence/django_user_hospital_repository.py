@@ -21,5 +21,6 @@ class DjangoUserHospitalRepository(UserHospitalRepository):
     def get_by_hospital_id(self, hospital_id):
         return UserHospital.objects.filter(
             hospital_id=hospital_id
-        ).select_related("user")
+        ).select_related("user").first()
+    
 

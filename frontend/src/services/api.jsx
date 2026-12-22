@@ -13,7 +13,6 @@ const api = axios.create({
 // Request interceptor
 api.interceptors.request.use((config) => {
 
-    // Get access token from Redux
     const accessToken = store.getState().auth.access;
 
     // Attach JWT access token

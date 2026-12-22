@@ -15,6 +15,9 @@ const RegisterHospitalPage = () => {
         official_name: "",
         registration_id: "",
 
+        // Coordinator Invitation
+        coordinator_email: "",
+
         // Hospital Location
         country: "India",
         state: "",
@@ -56,6 +59,7 @@ const RegisterHospitalPage = () => {
         const requiredFields = [
             "official_name",
             "registration_id",
+            "coordinator_email",
             "country",
             "state",
             "district",
@@ -74,6 +78,13 @@ const RegisterHospitalPage = () => {
             }
         }
 
+        // Validate coordinator email
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailPattern.test(formData.coordinator_email.trim())) {
+            return "Please enter a valid coordinator email address.";
+        }
+
         const latitude = Number(formData.latitude);
         const longitude = Number(formData.longitude);
 
@@ -85,6 +96,7 @@ const RegisterHospitalPage = () => {
             return "Please enter a valid longitude between -180 and 180.";
         }
 
+        // Validate optional contact person
         const contactFields = [
             "full_name",
             "designation",
@@ -112,6 +124,9 @@ const RegisterHospitalPage = () => {
         const payload = {
             official_name: formData.official_name.trim(),
             registration_id: formData.registration_id.trim(),
+
+            // Coordinator invitation email
+            coordinator_email: formData.coordinator_email.trim(),
 
             location: {
                 country: formData.country.trim(),
@@ -175,7 +190,10 @@ const RegisterHospitalPage = () => {
 
             const response = await registerHospital(payload);
 
-            setSuccessData(response);
+            // Supports both Axios response and response.data formats
+            const result = response?.data ?? response;
+
+            setSuccessData(result);
 
         } catch (err) {
             const responseData = err.response?.data;
@@ -206,6 +224,8 @@ const RegisterHospitalPage = () => {
         }
     };
 
+    const registeredHospital = successData?.hospital ?? successData;
+
     return (
         <div className="mx-auto max-w-6xl space-y-6">
 
@@ -228,7 +248,7 @@ const RegisterHospitalPage = () => {
                     </h1>
 
                     <p className="mt-1 text-sm text-slate-500">
-                        Add a hospital to OrganWeave before inviting its coordinator.
+                        Register a hospital and invite its transplant coordinator.
                     </p>
                 </div>
 
@@ -255,9 +275,9 @@ const RegisterHospitalPage = () => {
                     </h2>
 
                     <p className="mt-1 text-xs leading-5 text-slate-600">
-                        Hospital Code: Generated automatically by OrganWeave
-                        after successful registration. The hospital code is
-                        separate from the official hospital registration ID.
+                        Hospital Code is generated automatically by OrganWeave
+                        after successful registration. It is separate from
+                        the official hospital registration ID.
                     </p>
                 </div>
 
@@ -277,23 +297,35 @@ const RegisterHospitalPage = () => {
             {successData && (
                 <div
                     role="status"
-                    className="rounded-lg border border-green-200 bg-green-50 p-4"
+                    className="rounded-xl border border-green-200 bg-green-50 p-5"
                 >
                     <h2 className="font-semibold text-green-800">
                         Hospital registered successfully!
                     </h2>
 
-                    <p className="mt-1 text-sm text-green-700">
+                    <p className="mt-2 text-sm text-green-700">
                         Hospital Code:{" "}
                         <span className="font-semibold">
-                            {successData.hospital_code}
+                            {registeredHospital?.hospital_code}
                         </span>
+                    </p>
+
+                    <p className="mt-2 text-sm text-green-700">
+                        Coordinator invitation created for:{" "}
+                        <span className="font-semibold">
+                            {formData.coordinator_email}
+                        </span>
+                    </p>
+
+                    <p className="mt-1 text-xs text-green-700">
+                        The invitation email will be sent after the
+                        registration transaction is committed.
                     </p>
 
                     <button
                         type="button"
                         onClick={() => navigate("/admin/hospitals")}
-                        className="mt-3 rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800"
+                        className="mt-4 rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800"
                     >
                         Go to Hospital Management
                     </button>
@@ -307,6 +339,55 @@ const RegisterHospitalPage = () => {
                     formData={formData}
                     onChange={handleChange}
                 />
+
+                {/* Coordinator Invitation */}
+                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+
+                    <div className="mb-4">
+                        <h2 className="text-base font-semibold text-slate-800">
+                            Coordinator Invitation
+                        </h2>
+
+                        <p className="mt-1 text-sm text-slate-500">
+                            Enter the email address of the hospital's
+                            Transplant Coordinator. An invitation will be
+                            sent automatically after hospital registration.
+                        </p>
+                    </div>
+
+                    <div className="max-w-xl">
+                        <label
+                            htmlFor="coordinator_email"
+                            className="mb-2 block text-sm font-medium text-slate-700"
+                        >
+                            Coordinator Email Address
+                            <span className="text-red-500"> *</span>
+                        </label>
+
+                        <input
+                            id="coordinator_email"
+                            type="email"
+                            name="coordinator_email"
+                            value={formData.coordinator_email}
+                            onChange={(event) =>
+                                handleChange(
+                                    "coordinator_email",
+                                    event.target.value
+                                )
+                            }
+                            placeholder="coordinator@hospital.com"
+                            required
+                            disabled={loading || !!successData}
+                            className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+                        />
+
+                        <p className="mt-2 text-xs text-slate-500">
+                            The coordinator will use this email address
+                            to complete their registration.
+                        </p>
+                    </div>
+
+                </section>
 
                 <HospitalLocation
                     formData={formData}
@@ -332,7 +413,7 @@ const RegisterHospitalPage = () => {
 
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || !!successData}
                         className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         {loading ? "Registering..." : "Register Hospital"}
