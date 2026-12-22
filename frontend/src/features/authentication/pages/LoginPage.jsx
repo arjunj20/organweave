@@ -36,48 +36,64 @@ const LoginPage = () => {
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        setServerError("");
 
-        if (!validateForm()) return;
+const handleLogin = async (e) => {
+    e.preventDefault();
+    setServerError("");
 
-        setIsLoading(true);
+    if (!validateForm()) return;
 
-        try {
-            const response = await loginService({
-                email: email.trim(),
-                password,
-            });
+    setIsLoading(true);
 
-            dispatch({
-                type: "LOGIN",
-                payload: {
-                    access: response.tokens.access,
-                    user: response.user,
-                },
-            });
+    try {
+        const response = await loginService({
+            email: email.trim(),
+            password,
+        });
 
-            navigate("/admin/overview/", { replace: true });
+        dispatch({
+            type: "LOGIN",
+            payload: {
+                access: response.tokens.access,
+                user: response.user,
+            },
+        });
 
-        } catch (error) {
-            const data = error.response?.data;
+    
+        const dashboardRoutes = {
+            system_admin: "/admin/overview",
+            transplant_coordinator: "/coordinator/dashboard",
+            opo_coordinator: "/opo/dashboard",
+            surgeon: "/surgeon/dashboard",
+        };
 
-            if (data?.email?.length) {
-                setErrors({ email: data.email[0] });
-            } else if (data?.password?.length) {
-                setErrors({ password: data.password[0] });
-            } else {
-                setServerError(
-                    data?.message ||
-                    data?.detail ||
-                    "Unable to sign in. Please check your credentials and try again."
-                );
-            }
-        } finally {
-            setIsLoading(false);
+        const destination = dashboardRoutes[response.user.role_name];
+
+        if (destination) {
+            navigate(destination, { replace: true });
+        } else {
+            setServerError("Your account does not have a valid dashboard.");
         }
-    };
+
+    } catch (error) {
+        const data = error.response?.data;
+
+        if (data?.email?.length) {
+            setErrors({ email: data.email[0] });
+        } else if (data?.password?.length) {
+            setErrors({ password: data.password[0] });
+        } else {
+            setServerError(
+                data?.message ||
+                data?.detail ||
+                "Unable to sign in. Please check your credentials and try again."
+            );
+        }
+    } finally {
+        setIsLoading(false);
+    }
+};
+
 
     return (
         <div className="grid min-h-screen grid-cols-1 bg-gradient-to-br from-slate-50 via-sky-50 to-teal-50 text-slate-900 lg:grid-cols-2">

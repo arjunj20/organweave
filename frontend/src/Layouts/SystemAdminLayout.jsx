@@ -8,7 +8,7 @@ const navigationItems = [
     { name: "Overview", path: "/admin/overview", icon: "◫" },
     { name: "Hospital Management", path: "/admin/hospitals", icon: "✚" },
     { name: "Invitations", path: "/admin/invitations", icon: "✉" },
-    { name: "User Management", path: "/admin/users", icon: "♙" },
+    { name: "User Management", path: "/admin/user-management", icon: "♙" },
     { name: "Roles & Access", path: "/admin/roles", icon: "♢" },
     { name: "Audit Logs", path: "/admin/audit-logs", icon: "◷" },
 ];

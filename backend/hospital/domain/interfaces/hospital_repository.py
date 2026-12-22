@@ -17,3 +17,15 @@ class HospitalRepository(ABC):
         contact_person: HospitalContactPerson | None,
     ):
         pass
+
+    @abstractmethod
+    def get_all(self):
+        pass
+
+    @abstractmethod
+    def update_status(self, hospital_id, new_status):
+        pass
+
+    @abstractmethod
+    def get_by_id(self, hospital_id):
+        pass

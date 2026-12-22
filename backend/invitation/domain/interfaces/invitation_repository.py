@@ -13,5 +13,25 @@ class InvitationRepository(ABC):
         pass
 
     @abstractmethod
+    def get_latest_by_hospital_and_role(self, hospital_id, role_name):
+        pass
+
+    @abstractmethod
     def mark_as_accepted(self, invitation_id):
+        pass
+
+    @abstractmethod
+    def get_management_invitations(self, role_names, hospital_id=None):
+        pass
+
+    @abstractmethod
+    def get_by_id(self, invitation_id):
+        pass
+
+    @abstractmethod
+    def update_for_resend(self, invitation_id, token_hash, expires_at, last_sent_at):
+        pass
+
+    @abstractmethod
+    def revoke(self, invitation_id, revoked_by_id):
         pass

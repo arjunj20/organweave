@@ -1,3 +1,4 @@
+
 import { useSelector } from "react-redux";
 import { Navigate } from "react-router-dom";
 
@@ -6,12 +7,19 @@ const PublicRoute = ({ children }) => {
         (state) => state.auth
     );
 
-    if (isAuthenticated) {
-        if (user?.role_name === "system_admin") {
-            return <Navigate to="/admin/overview" replace />;
-        }
+    if (isAuthenticated && user) {
 
-        return <Navigate to="/dash-board" replace />;
+        const dashboardRoutes = {
+            system_admin: "/admin/overview",
+            transplant_coordinator: "/coordinator/dashboard",
+            opo_coordinator: "/opo/dashboard",
+            surgeon: "/surgeon/dashboard",
+        };
+
+        const destination =
+            dashboardRoutes[user.role_name] || "/login";
+
+        return <Navigate to={destination} replace />;
     }
 
     return children;

@@ -8,6 +8,6 @@ const rootReducer = combineReducers({
     auth: AuthReducer
 
 })
-export const store = createStore(rootReducer,
+export const store = createStore(rootReducer
 
 )

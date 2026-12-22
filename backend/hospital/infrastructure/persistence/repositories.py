@@ -7,6 +7,7 @@ from hospital.models import (
     HospitalLocation as DjangoHospitalLocation,
     HospitalContactInfo as DjangoHospitalContactInfo,
     HospitalContactPerson as DjangoHospitalContactPerson,
+    UserHospital
 )
 
 from hospital.domain.interfaces.hospital_repository import HospitalRepository
@@ -36,10 +37,10 @@ class DjangoHospitalRepository(HospitalRepository):
             address_line_1=location.address_line_1,
             address_line_2=location.address_line_2,
             location=Point(
-    float(location.longitude),
-    float(location.latitude),
-    srid=4326
-),
+                float(location.longitude),
+                float(location.latitude),
+                srid=4326
+            ),
         )
 
         DjangoHospitalContactInfo.objects.create(
@@ -60,3 +61,23 @@ class DjangoHospitalRepository(HospitalRepository):
             )
 
         return hospital
+
+    def get_all(self):
+        return DjangoHospital.objects.all().order_by("-created_at")
+
+    def update_status(self, hospital_id, new_status):
+
+        hospital = DjangoHospital.objects.filter(id=hospital_id).first()
+
+        if hospital is None:
+            return None
+
+        hospital.status = new_status
+        hospital.save()
+
+        return hospital
+    
+    def get_by_id(self, hospital_id):
+        return (
+            DjangoHospital.objects.select_related("location","contact_info","contact_person",).filter(id=hospital_id).first()
+        )

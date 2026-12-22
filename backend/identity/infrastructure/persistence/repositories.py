@@ -60,3 +60,9 @@ class DjangoUserRepository(UserRepository):
             updated_at=user.updated_at,
 
         )
+    def has_active_hospital(self, user_id):
+
+        return DjangoUser.objects.filter(
+            id=user_id,
+            hospital_memberships__hospital__status="ACTIVE"
+        ).exists()

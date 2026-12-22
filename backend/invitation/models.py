@@ -52,10 +52,12 @@ class Invitation(models.Model):
     null=True,
     blank=True,
     related_name="revoked_invitations"
-)
+    )
 
-invited_by = models.ForeignKey(
-    settings.AUTH_USER_MODEL,
-    on_delete=models.PROTECT,
-    related_name="sent_invitations"
-)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="sent_invitations"
+    )

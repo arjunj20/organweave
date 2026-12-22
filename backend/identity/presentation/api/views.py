@@ -82,6 +82,7 @@ class CsrfCookieView(APIView):
         )
 
 
+
 class LoginView(APIView):
 
     permission_classes = [AllowAny]
@@ -103,11 +104,18 @@ class LoginView(APIView):
             password=serializer.validated_data["password"]
         )
 
-        result = LoginUser(
-            user_repository=DjangoUserRepository(),
-            password_verifier=DjangoPasswordVerifier(),
-            token_provider=DjangoTokenProvider()
-        ).execute(login_dto)
+        try:
+            result = LoginUser(
+                user_repository=DjangoUserRepository(),
+                password_verifier=DjangoPasswordVerifier(),
+                token_provider=DjangoTokenProvider()
+            ).execute(login_dto)
+
+        except ValueError as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         user = result["user"]
         tokens = result["tokens"]

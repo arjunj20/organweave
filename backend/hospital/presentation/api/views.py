@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 
-from .serializers import RegisterHospitalSerializer
+from .serializers import RegisterHospitalSerializer, HospitalListSerializer, HospitalDetailSerializer
 
 from hospital.application.dto.register_hospital_dto import (
     RegisterHospitalDTO,
@@ -18,6 +18,11 @@ from hospital.application.use_cases.register_hospital import RegisterHospital
 from hospital.infrastructure.persistence.repositories import DjangoHospitalRepository
 
 from hospital.infrastructure.services.hospital_code_generator import DjangoHospitalCodeGenerator
+from hospital.application.use_cases.list_hospitals import ListHospitals
+from hospital.application.use_cases.update_hospital_status import UpdateHospitalStatus
+from hospital.application.use_cases.get_hospital import GetHospital
+from hospital.infrastructure.persistence.django_user_hospital_repository import DjangoUserHospitalRepository
+from hospital.application.use_cases.get_hospital_coordinator import GetHospitalCoordinator
 
 
 from invitation.infrastructure.security.invitation_token_provider import DjangoInvitationTokenProvider
@@ -25,14 +30,16 @@ from invitation.infrastructure.security.invitation_token_hash import DjangoInvit
 from invitation.infrastructure.persistence.invitation_repo_impl import DjangoInvitationRepository
 from invitation.infrastructure.email.django_invitation_email_sender import DjangoInvitationEmailSender
 from invitation.application.use_cases.create_invitation import CreateInvitation
+from core.permissions import IsSystemAdmin
+
+
 
 class RegisterHospitalView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsSystemAdmin]
 
     def post(self, request):
 
-        # Only System Admin can register hospitals.
         if request.user.role_name != "system_admin":
             return Response(
                 {"error": "You are not allowed to register hospitals."},
@@ -128,4 +135,113 @@ class RegisterHospitalView(APIView):
                 },
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+
+class HospitalListView(APIView):
+
+    permission_classes = [IsSystemAdmin]
+
+    def get(self, request):
+
+        hospital_repository = DjangoHospitalRepository()
+
+        list_hospitals = ListHospitals(
+            hospital_repository=hospital_repository
+        )
+
+        hospitals = list_hospitals.execute()
+
+        serializer = HospitalListSerializer(
+            hospitals,
+            many=True
+        )
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+class UpdateHospitalStatusView(APIView):
+
+    permission_classes = [IsSystemAdmin]
+
+    def patch(self, request, hospital_id):
+
+        new_status = request.data.get("status")
+
+        hospital_repository = DjangoHospitalRepository()
+
+        update_status = UpdateHospitalStatus(
+            hospital_repository=hospital_repository
+        )
+
+        hospital = update_status.execute(
+            hospital_id=hospital_id,
+            new_status=new_status
+        )
+
+        if hospital is None:
+            return Response(
+                {"error": "Hospital not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(
+            {
+                "message": "Hospital status updated successfully.",
+                "hospital_id": str(hospital.id),
+                "status": hospital.status
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+    
+class HospitalDetailView(APIView):
+
+    permission_classes = [IsSystemAdmin]
+
+    def get(self, request, hospital_id):
+
+        # Hospital repository
+        hospital_repository = DjangoHospitalRepository()
+
+        # Get hospital details
+        get_hospital = GetHospital(
+            hospital_repository=hospital_repository
+        )
+
+        hospital = get_hospital.execute(hospital_id)
+
+        if hospital is None:
+            return Response(
+                {"error": "Hospital not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Coordinator and invitation repositories
+        user_hospital_repository = DjangoUserHospitalRepository()
+        invitation_repository = DjangoInvitationRepository()
+
+        # Get coordinator details
+        get_hospital_coordinator = GetHospitalCoordinator(
+            user_hospital_repository=user_hospital_repository,
+            invitation_repository=invitation_repository
+        )
+
+        coordinator = get_hospital_coordinator.execute(hospital_id)
+
+        # Serialize hospital and coordinator details
+        serializer = HospitalDetailSerializer(
+            hospital,
+            context={
+                "coordinator": coordinator
+            }
+        )
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
         )
