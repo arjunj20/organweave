@@ -22,6 +22,7 @@ from invitation.infrastructure.email.django_invitation_email_sender import Djang
 from hospital.infrastructure.persistence.django_user_hospital_repository import DjangoUserHospitalRepository
 from invitation.application.use_cases.verify_invitation import VerifyInvitation
 from core.permissions import CanCreateInvitation
+from invitation.presentation.pagination import InvitationPagination
 
 
 
@@ -227,15 +228,25 @@ class InvitationManagementView(APIView):
 
             invitations = invitation_repository.get_management_invitations(
                 role_names=["opo_coordinator", "surgeon"],
-                hospital_id=user_hospital.hospital_id
+                hospital_id=user_hospital.hospital_id,
+                search=search,
+                status_filter=status_filter
             )
 
+        paginator = InvitationPagination()
+
+        paginated_invitations = paginator.paginate_queryset(
+            invitations, request
+        )
+
         serializer = InvitationManagementSerializer(
-            invitations,
+            paginated_invitations,
             many=True
         )
 
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        response = paginator.get_paginated_response(serializer.data)
+        response.status_code = status.HTTP_200_OK
+        return response
 
 
 class InvitationResendView(APIView):
