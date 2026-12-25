@@ -19,32 +19,58 @@ function UserManagement() {
 
     const [selectedCoordinator, setSelectedCoordinator] = useState(null);
     const [detailsLoading, setDetailsLoading] = useState(false);
-    const [length, setLength] = useState(0)
+    const [debouncedSearch, setDebouncedSearch] = useState("");
 
-    // Load coordinators
-    const loadCoordinators = async () => {
-        try {
-            setLoading(true);
-            setError("");
+    const [confirmCoordinator, setConfirmCoordinator] = useState(null);
+    const [statusLoading, setStatusLoading] = useState(false);
 
-            const data = await getCoordinators(search, statusFilter);
-            setCoordinators(data);
-            setLength(data["count"])
-            
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const pageSize = 10;
 
-        } catch (error) {
-            setError("Unable to load coordinators. Please try again.");
-            console.log(error)
-        } finally {
-            setLoading(false);
-        }
-    };
+
+const loadCoordinators = async () => {
+    try {
+        setLoading(true);
+        setError("");
+
+        const data = await getCoordinators(
+            debouncedSearch,
+            statusFilter,
+            currentPage
+        );
+        console.log(data)
+
+        setCoordinators(data.results);
+        setTotalPages(Math.ceil(data.count / pageSize));
+
+    } catch (error) {
+        setError("Unable to load coordinators. Please try again.");
+        console.log(error)
+    } finally {
+        setLoading(false);
+    }
+};
+
+useEffect(() => {
+    setCurrentPage(1);
+}, [debouncedSearch, statusFilter]);
 
     useEffect(() => {
         
         loadCoordinators();
 
-    }, [search, statusFilter]);
+    }, [debouncedSearch, statusFilter, currentPage]);
+
+    useEffect(()=>{
+        const timer = setTimeout(() => {
+            setDebouncedSearch(search);
+        }, 500)
+        return ()=>{
+            clearTimeout(timer)
+        }
+    }, [search])
+    
 
 
     const handleViewDetails = async (coordinatorId) => {
@@ -64,35 +90,54 @@ function UserManagement() {
     };
 
 
-    // Activate or deactivate coordinator
-    const handleStatusChange = async (coordinator) => {
+ const handleStatusChange = (coordinator) => {
 
-        const newStatus = !coordinator.is_active;
+    setConfirmCoordinator(coordinator);
 
-        const message = newStatus
-            ? "Are you sure you want to activate this coordinator?"
-            : "Are you sure you want to deactivate this coordinator?";
+};
 
-        if (!window.confirm(message)) {
-            return;
+const handleConfirmStatusChange = async () => {
+
+    if (!confirmCoordinator) {
+        return;
+    }
+
+    const newStatus = !confirmCoordinator.is_active;
+
+    try {
+
+        setStatusLoading(true);
+
+        await updateCoordinatorStatus(
+            confirmCoordinator.id,
+            newStatus
+        );
+
+        await loadCoordinators();
+
+        if (selectedCoordinator?.id === confirmCoordinator.id) {
+
+            setSelectedCoordinator({
+                ...selectedCoordinator,
+                is_active: newStatus
+            });
+
         }
 
-        try {
-            await updateCoordinatorStatus(coordinator.id, newStatus);
+        setConfirmCoordinator(null);
 
-            await loadCoordinators();
+    } catch (error) {
 
-            if (selectedCoordinator?.id === coordinator.id) {
-                setSelectedCoordinator({
-                    ...selectedCoordinator,
-                    is_active: newStatus,
-                });
-            }
+        setError("Unable to update coordinator status.");
 
-        } catch (error) {
-            alert("Unable to update coordinator status.");
-        }
-    };
+    } finally {
+
+        setStatusLoading(false);
+
+    }
+
+};
+
 
 
     // Format joined date
@@ -651,6 +696,155 @@ function UserManagement() {
                 </div>
 
             )}
+
+
+            {/* Activate / Deactivate Confirmation Modal */}
+{confirmCoordinator && (
+
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#172337]/50 p-4 backdrop-blur-sm">
+
+        <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-2xl">
+
+            {/* Modal Icon */}
+            <div className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${
+                confirmCoordinator.is_active
+                    ? "bg-red-100 text-red-600"
+                    : "bg-teal-100 text-teal-600"
+            }`}>
+
+                {confirmCoordinator.is_active ? (
+
+                    <svg
+                        className="h-8 w-8"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M6 18L18 6M6 6l12 12"
+                        />
+                    </svg>
+
+                ) : (
+
+                    <svg
+                        className="h-8 w-8"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M5 13l4 4L19 7"
+                        />
+                    </svg>
+
+                )}
+
+            </div>
+
+
+            {/* Title */}
+            <h2 className="mb-2 text-center text-xl font-bold text-[#263447]">
+
+                {confirmCoordinator.is_active
+                    ? "Deactivate Coordinator?"
+                    : "Activate Coordinator?"}
+
+            </h2>
+
+
+            {/* Description */}
+            <p className="mb-2 text-center text-sm leading-6 text-gray-500">
+
+                Are you sure you want to {confirmCoordinator.is_active
+                    ? "deactivate"
+                    : "activate"} this coordinator?
+
+            </p>
+
+            <p className="mb-6 text-center text-sm font-semibold text-[#263447]">
+                {confirmCoordinator.full_name}
+            </p>
+
+
+            {/* Actions */}
+            <div className="flex justify-center gap-3">
+
+                <button
+                    type="button"
+                    onClick={() => setConfirmCoordinator(null)}
+                    disabled={statusLoading}
+                    className="rounded-lg border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+                >
+                    Cancel
+                </button>
+
+
+                <button
+                    type="button"
+                    onClick={handleConfirmStatusChange}
+                    disabled={statusLoading}
+                    className={`rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                        confirmCoordinator.is_active
+                            ? "bg-red-500 hover:bg-red-600"
+                            : "bg-gradient-to-r from-[#48A999] to-[#3976A9] hover:opacity-90"
+                    }`}
+                >
+
+                    {statusLoading
+                        ? "Processing..."
+                        : confirmCoordinator.is_active
+                            ? "Yes, Deactivate"
+                            : "Yes, Activate"}
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+)}
+
+
+
+{/* Pagination */}
+{!loading && coordinators.length > 0 && (
+    <div className="flex flex-col items-center justify-between gap-4 border-t border-gray-100 px-6 py-4 sm:flex-row">
+
+        <p className="text-sm text-gray-500">
+            Page {currentPage} of {totalPages}
+        </p>
+
+        <div className="flex items-center gap-2">
+
+            <button
+                onClick={() => setCurrentPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                Previous
+            </button>
+
+            <button
+                onClick={() => setCurrentPage(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                Next
+            </button>
+
+        </div>
+
+    </div>
+)}
 
         </div>
 

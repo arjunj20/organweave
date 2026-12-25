@@ -23,6 +23,7 @@ from hospital.infrastructure.persistence.django_user_hospital_repository import 
 from invitation.application.use_cases.verify_invitation import VerifyInvitation
 from core.permissions import CanCreateInvitation
 from invitation.presentation.pagination import InvitationPagination
+from invitation.presentation.api.admn_usermanagement_pagination import CoordinatorPagination
 
 
 
@@ -436,12 +437,21 @@ class AdminCoordinatorListView(APIView):
 
         coordinators = coordinators.order_by("-created_at")
 
-        serializer = CoordinatorListSerializer(
+        paginator = CoordinatorPagination()
+        paginated_coordinators = paginator.paginate_queryset(
             coordinators,
+            request
+        )
+
+        serializer = CoordinatorListSerializer(
+            paginated_coordinators,
             many=True
         )
 
-        return Response(serializer.data)
+        response = paginator.get_paginated_response(serializer.data)
+        response.status_code = status.HTTP_200_OK
+        return response
+
 
 
 class AdminCoordinatorDetailView(APIView):

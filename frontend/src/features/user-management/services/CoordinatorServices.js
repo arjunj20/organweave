@@ -1,11 +1,12 @@
 import api from "../../../services/api";
 
-export const getCoordinators = async (search = "", status = "") => {
+export const getCoordinators = async (search = "", status = "", page = 1) => {
     const response = await api.get("/invitations/coordinators/", {
         params: {
             search: search,
             status: status,
-        },
+            page: page
+        }
     });
 
     return response.data;

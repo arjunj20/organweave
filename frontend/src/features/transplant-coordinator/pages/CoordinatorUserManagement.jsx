@@ -9,45 +9,63 @@ import {
 const CoordinatorUserManagement = () => {
     const [staff, setStaff] = useState([]);
     const [search, setSearch] = useState("");
-    const [role, setRole] = useState("");
     const [accountStatus, setAccountStatus] = useState("");
 
     const [selectedStaff, setSelectedStaff] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [updatingId, setUpdatingId] = useState(null);
+    const [debouncedSearch, setDebouncedSearch] = useState("");
 
-    // Load staff members
-    const loadStaff = async () => {
-        try {
-            setLoading(true);
-            setError("");
 
-            const params = {};
+const loadStaff = async () => {
 
-            if (search.trim()) params.search = search.trim();
-            if (role) params.role = role;
-            if (accountStatus) params.status = accountStatus;
+    try {
 
-            const data = await getStaff(params);
-            setStaff(Array.isArray(data) ? data : []);
+        setLoading(true);
+        setError("");
 
-           
-        } catch (err) {
-            setError(
-                err.response?.data?.error ||
-                "Unable to load staff members."
-            );
-        } finally {
-            setLoading(false);
+        const params = {};
+
+        if (search.trim() !== "") {
+            params.search = search.trim();
         }
-    };
 
-    useEffect(() => {
-        loadStaff();
-    }, [search, role, accountStatus]);
+         if (accountStatus !== "") {
+            params.status = accountStatus;
+        }
 
-    // View staff details
+        const data = await getStaff(params);
+
+        setStaff(data);
+
+    } catch (error) {
+
+        setError(
+            error.response?.data?.error ||
+            "Unable to load staff members."
+        );
+
+    } finally {
+
+        setLoading(false);
+
+    }
+
+};
+
+
+    useEffect(()=>{
+        const timer = setTimeout(() => {
+            setDebouncedSearch(search);
+        }, 500)
+        return ()=>{
+            clearTimeout(timer)
+        }
+    }, [search])
+
+
+
     const handleViewDetails = async (staffId) => {
         try {
             setError("");
@@ -63,7 +81,7 @@ const CoordinatorUserManagement = () => {
         }
     };
 
-    // Activate / Deactivate staff
+
     const handleStatusChange = async (member) => {
         const nextStatus = !member.is_active;
 

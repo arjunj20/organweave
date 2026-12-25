@@ -29,7 +29,7 @@ function CoordinatorInvitationManagement() {
     const [actionLoading, setActionLoading] = useState(false);
 
 
-    // Load invitations
+
     const loadInvitations = async (
         search = "",
         status = "",
