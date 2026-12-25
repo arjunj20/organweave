@@ -1,545 +1,291 @@
+import { useEffect } from "react"
+import { getHospitals } from "../services/HospitalServices"
+import { useDispatch } from "react-redux"
+import { useState } from "react"
+import { useSelector } from "react-redux"
+import { updateHospitalStatus } from "../services/HospitalServices"
+import { useNavigate } from "react-router-dom"
+const HospitalManagement = ()=>{
 
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-
-import {
-    getHospitals,
-    updateHospitalStatus,
-} from "../services/HospitalServices";
-
-const HospitalManagement = () => {
-    const navigate = useNavigate();
-
-    const [hospitals, setHospitals] = useState([]);
-    const [search, setSearch] = useState("");
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
-    const [updatingHospitalId, setUpdatingHospitalId] = useState(null);
+    const dispatch = useDispatch()
+    const [search, setSearch] = useState("")
+    const [searchFilter, setSearchFilter] = useState("all")
+    const navigate = useNavigate()
 
 
-    const fetchHospitals = async () => {
-        try {
-            setLoading(true);
-            setError("");
 
-            const data = await getHospitals();
+    useEffect(()=>{
 
-            const hospitalList = Array.isArray(data)
-                ? data
-                : data.results || [];
+        const fetchHospitals = async ()=>{
 
-            setHospitals(hospitalList);
-        } catch (err) {
-            console.error("Failed to fetch hospitals:", err);
-
-            setError(
-                err.response?.data?.error ||
-                "Unable to load hospitals. Please try again."
-            );
-        } finally {
-            setLoading(false);
+            try{
+                const datas = await getHospitals()
+                dispatch({
+                    type:"list_hospital",
+                    payload: {
+                        hospitals: datas
+                    }
+                })
+            }
+            catch(error){
+                console.log(error)
+            }
         }
+
+        fetchHospitals()
+
+
+    }, [])
+
+    const hospitals = useSelector((state)=>state.hospital.hospitals);
+                
+    const filtered_hospitals = hospitals.filter((hospital)=>{
+        const matchSearch = hospital.official_name.toLowerCase().includes(search.toLowerCase());
+        const matchFilter =  searchFilter === "all" || hospital.status.toLowerCase()===searchFilter.toLowerCase()
+
+        return matchFilter && matchSearch
+    })
+
+    const handleSearch = (e) => {
+
+        setSearch(e.target.value)
+
+        
     };
+    const handleSearchFilter = (e)=>{
+        setSearchFilter(e.target.value)
+    }
 
-    useEffect(() => {
-        fetchHospitals();
-    }, []);
 
-    // Search hospitals
-    const filteredHospitals = hospitals.filter((hospital) => {
-        const searchValue = search.toLowerCase();
+        const handleStatus = async (id) => {
 
-        return (
-            hospital.official_name?.toLowerCase().includes(searchValue) ||
-            hospital.hospital_code?.toLowerCase().includes(searchValue) ||
-            hospital.registration_id?.toLowerCase().includes(searchValue)
-        );
-    });
+            const hospital = hospitals.find((hospital)=> hospital.id===id);
 
-    // Format date
-    const formatDate = (date) => {
-        if (!date) return "-";
+            let new_status = ""
 
-        return new Date(date).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-        });
-    };
+            if (hospital.status.toLowerCase() === "active"){
 
-    // Status badge
-    const getStatusStyle = (status) => {
-        return status === "ACTIVE"
-            ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-            : "bg-slate-100 text-slate-600 ring-slate-500/20";
-    };
+                new_status = "inactive"
+                
 
-    // Activate / Deactivate hospital
-    const handleStatusChange = async (hospital) => {
-        const isActive = hospital.status === "ACTIVE";
+            }else{
+                new_status = "active"
+            }
 
-        const newStatus = isActive ? "INACTIVE" : "ACTIVE";
+            await updateHospitalStatus(id, new_status)
 
-        const action = isActive ? "deactivate" : "activate";
+            dispatch({
+                type: "update_hospital",
+                payload:{
+                    id:id,
+                    status:new_status
+                }
+            })
 
-        const confirmed = window.confirm(
-            `Are you sure you want to ${action} ${hospital.official_name}?`
-        );
-
-        if (!confirmed) return;
-
-        try {
-            setUpdatingHospitalId(hospital.id);
-            setError("");
-            setSuccess("");
-
-            await updateHospitalStatus(hospital.id, newStatus);
-
-            // Update the hospital status in the table
-            setHospitals((previousHospitals) =>
-                previousHospitals.map((item) =>
-                    item.id === hospital.id
-                        ? { ...item, status: newStatus }
-                        : item
-                )
-            );
-
-            setSuccess(
-                `${hospital.official_name} has been ${action}d successfully.`
-            );
-
-        } catch (err) {
-            console.error("Hospital status update failed:", err);
-
-            setError(
-                err.response?.data?.error ||
-                err.response?.data?.detail ||
-                `Unable to ${action} hospital. Please try again.`
-            );
-        } finally {
-            setUpdatingHospitalId(null);
         }
-    };
 
-    return (
+
+
+return (
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+
         <div className="mx-auto max-w-7xl space-y-6">
 
-            {/* Page Header */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            {/* Search and Filter */}
+            <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
 
-                <div>
-                    <div className="mb-2 text-xs text-slate-500">
-                        Workspace
-                        <span className="mx-2">›</span>
-                        <span className="font-medium text-teal-700">
-                            Hospital Management
-                        </span>
-                    </div>
+                <div className="relative flex-1">
+                    <svg
+                        className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <circle cx="11" cy="11" r="7" strokeWidth="2" />
+                        <path d="m16 16 4 4" strokeWidth="2" strokeLinecap="round" />
+                    </svg>
 
-                    <h1 className="text-2xl font-bold text-slate-800">
-                        Hospital Management
-                    </h1>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                        Manage registered hospitals across the OrganWeave network.
-                    </p>
+                    <input
+                        type="search"
+                        onChange={handleSearch}
+                        placeholder="Search by hospital name..."
+                        className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-12 pr-4 text-sm text-slate-700 outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"
+                    />
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() => navigate("/admin/hospitals/register")}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-                >
-                    <span className="text-lg">+</span>
-                    Register Hospital
-                </button>
+                <div className="w-full sm:w-56">
+                    <select
+                        onChange={handleSearchFilter}
+                        className="h-12 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 outline-none transition-all duration-200 hover:border-slate-300 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10"
+                    >
+                        <option value="all">All Hospitals</option>
+                        <option value="active">Active</option>
+                        <option value="deactivated">Deactivated</option>
+                    </select>
+                </div>
 
             </div>
 
-            {/* Success Message */}
-            {success && (
-                <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                    <span>{success}</span>
 
-                    <button
-                        type="button"
-                        onClick={() => setSuccess("")}
-                        className="font-semibold"
-                    >
-                        ×
-                    </button>
-                </div>
-            )}
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
 
-            {/* Error Message */}
-            {error && !loading && (
-                <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                    <span>{error}</span>
-
-                    <button
-                        type="button"
-                        onClick={() => setError("")}
-                        className="font-semibold"
-                    >
-                        ×
-                    </button>
-                </div>
-            )}
-
-            {/* Hospital List Container */}
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-
-                {/* List Header */}
-                <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
 
                     <div>
-                        <h2 className="text-base font-semibold text-slate-800">
-                            Registered Hospitals
+                        <h2 className="text-lg font-bold tracking-tight text-slate-800">
+                            Hospitals
                         </h2>
-
-                        <p className="mt-1 text-xs text-slate-500">
-                            View and manage hospitals registered in OrganWeave.
+                        <p className="mt-1 text-sm text-slate-400">
+                            Manage hospital information and access status.
                         </p>
                     </div>
 
-                    <div className="flex flex-col gap-2 sm:flex-row">
-
-                        <div className="relative">
-                            <svg
-                                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={2}
-                            >
-                                <circle cx="11" cy="11" r="7" />
-                                <path
-                                    strokeLinecap="round"
-                                    d="m16 16 4 4"
-                                />
-                            </svg>
-
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search hospitals..."
-                                className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 sm:w-64"
-                            />
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={fetchHospitals}
-                            disabled={loading || updatingHospitalId !== null}
-                            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-                        >
-                            Refresh
-                        </button>
-
+                    <div className="inline-flex w-fit items-center gap-2 rounded-full bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-700">
+                        <span className="h-2 w-2 rounded-full bg-teal-500"></span>
+                        {filtered_hospitals.length} Hospitals
                     </div>
+
                 </div>
 
-                {/* Hospital Count */}
-                {!loading && !error && (
-                    <div className="border-b border-slate-100 px-5 py-3">
-                        <p className="text-xs text-slate-500">
-                            Showing{" "}
-                            <span className="font-semibold text-slate-700">
-                                {filteredHospitals.length}
-                            </span>{" "}
-                            of{" "}
-                            <span className="font-semibold text-slate-700">
-                                {hospitals.length}
-                            </span>{" "}
-                            hospitals
-                        </p>
-                    </div>
-                )}
 
-                {/* Loading State */}
-                {loading && (
-                    <div className="flex min-h-[300px] items-center justify-center">
-                        <div className="text-center">
-                            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-teal-100 border-t-teal-700" />
+                <div className="overflow-x-auto">
 
-                            <p className="mt-4 text-sm text-slate-500">
-                                Loading hospitals...
-                            </p>
-                        </div>
-                    </div>
-                )}
+                    <table className="w-full min-w-[760px] text-left">
 
-                {/* Empty State */}
-                {!loading && !error && hospitals.length === 0 && (
-                    <div className="flex min-h-[350px] flex-col items-center justify-center px-6 py-12 text-center">
+                        <thead>
+                            <tr className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
 
-                        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-50">
-                            <svg
-                                className="h-8 w-8 text-teal-700"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={1.5}
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"
-                                />
-                            </svg>
-                        </div>
+                                <th className="px-7 py-4">Hospital</th>
+                                <th className="px-6 py-4">Hospital Code</th>
+                                <th className="px-6 py-4">Registration Id</th>
+                                <th className="px-6 py-4">Status</th>
+                                <th className="px-7 py-4 text-right">Actions</th>
 
-                        <h3 className="text-lg font-semibold text-slate-800">
-                            No hospitals registered yet
-                        </h3>
+                            </tr>
+                        </thead>
 
-                        <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
-                            Get started by registering the first hospital in
-                            the OrganWeave network.
-                        </p>
+                        <tbody className="divide-y divide-slate-100">
 
-                        <button
-                            type="button"
-                            onClick={() => navigate("/admin/hospitals/register")}
-                            className="mt-6 rounded-lg border border-teal-700 px-5 py-2.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
-                        >
-                            + Register Your First Hospital
-                        </button>
+                            {filtered_hospitals?.map((hospital) => {
 
-                    </div>
-                )}
+                                return (
 
-                {/* No Search Results */}
-                {!loading &&
-                    !error &&
-                    hospitals.length > 0 &&
-                    filteredHospitals.length === 0 && (
-                        <div className="flex min-h-[220px] flex-col items-center justify-center px-6 text-center">
-                            <h3 className="font-semibold text-slate-700">
-                                No matching hospitals
-                            </h3>
+                                    <tr
+                                        key={hospital.id}
+                                        className="group transition-colors duration-200 hover:bg-slate-50/80"
+                                    >
 
-                            <p className="mt-2 text-sm text-slate-500">
-                                Try searching with another hospital name or code.
-                            </p>
-                        </div>
-                    )}
+                                        <td className="px-7 py-5">
+                                            <div className="flex items-center gap-3">
 
-                {/* Hospital Table */}
-                {!loading &&
-                    !error &&
-                    filteredHospitals.length > 0 && (
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[1100px] text-left">
+                                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 text-sm font-bold text-white shadow-sm shadow-teal-500/20">
+                                                    {hospital.official_name?.charAt(0).toUpperCase()}
+                                                </div>
 
-                                <thead className="bg-slate-50">
-                                    <tr className="border-b border-slate-200">
-
-                                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                            Hospital
-                                        </th>
-
-                                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                            Hospital Code
-                                        </th>
-
-                                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                            Registration ID
-                                        </th>
-
-                                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                            Registered On
-                                        </th>
-
-                                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                            Status
-                                        </th>
-
-                                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">
-                                            Actions
-                                        </th>
-
-                                    </tr>
-                                </thead>
-
-                                <tbody className="divide-y divide-slate-100">
-
-                                    {filteredHospitals.map((hospital) => {
-                                        const isActive = hospital.status === "ACTIVE";
-                                        const isUpdating =
-                                            updatingHospitalId === hospital.id;
-
-                                        return (
-                                            <tr
-                                                key={hospital.id}
-                                                className="transition hover:bg-slate-50"
-                                            >
-
-                                                <td className="px-5 py-4">
-                                                    <p className="text-sm font-semibold text-slate-800">
+                                                <div>
+                                                    <p className="font-semibold text-slate-800 transition-colors group-hover:text-teal-700">
                                                         {hospital.official_name}
                                                     </p>
-                                                </td>
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Registered Hospital
+                                                    </p>
+                                                </div>
 
-                                                <td className="px-5 py-4">
-                                                    <span className="font-mono text-sm text-slate-600">
-                                                        {hospital.hospital_code}
-                                                    </span>
-                                                </td>
+                                            </div>
+                                        </td>
 
-                                                <td className="px-5 py-4 text-sm text-slate-600">
-                                                    {hospital.registration_id}
-                                                </td>
+                                        <td className="px-6 py-5">
+                                            <span className="rounded-md bg-slate-100 px-2.5 py-1.5 font-mono text-xs font-medium text-slate-600">
+                                                {hospital.hospital_code}
+                                            </span>
+                                        </td>
 
-                                                <td className="px-5 py-4 text-sm text-slate-600">
-                                                    {formatDate(hospital.created_at)}
-                                                </td>
+                                        <td className="px-6 py-5 text-sm text-slate-600">
+                                            {hospital.registration_id}
+                                        </td>
 
-                                                <td className="px-5 py-4">
-                                                    <span
-                                                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${getStatusStyle(hospital.status)}`}
-                                                    >
-                                                        <span
-                                                            className={`mr-2 h-1.5 w-1.5 rounded-full ${
-                                                                isActive
-                                                                    ? "bg-emerald-600"
-                                                                    : "bg-slate-500"
-                                                            }`}
-                                                        />
+                                        <td className="px-6 py-5">
+                                            <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                                                hospital.status.toLowerCase() === "active"
+                                                    ? "bg-emerald-50 text-emerald-700"
+                                                    : hospital.status.toLowerCase() === "pending"
+                                                    ? "bg-amber-50 text-amber-700"
+                                                    : "bg-rose-50 text-rose-700"
+                                            }`}>
+                                                <span className={`h-1.5 w-1.5 rounded-full ${
+                                                    hospital.status.toLowerCase() === "active"
+                                                        ? "bg-emerald-500"
+                                                        : hospital.status.toLowerCase() === "pending"
+                                                        ? "bg-amber-500"
+                                                        : "bg-rose-500"
+                                                }`}></span>
+                                                {hospital.status}
+                                            </span>
+                                        </td>
 
-                                                        {isActive ? "Active" : "Inactive"}
-                                                    </span>
-                                                </td>
+                                       
+                                        <td className="px-7 py-5 text-right">
+                                            <div className="flex items-center justify-end gap-2">
 
-                                                {/* Actions */}
-                                                <td className="px-5 py-4">
-                                                    <div className="flex items-center justify-end gap-2">
+                                                <button
+                                                onClick={()=>navigate(`/admin/hospitals/${hospital.id}`)}
+                                                    type="button"
+                                                    className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition-all duration-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                                                >
+                                                    View
+                                                </button>
 
-                                                        {/* View */}
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                navigate(
-                                                                    `/admin/hospitals/${hospital.id}`
-                                                                )
-                                                            }
-                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-600 hover:bg-teal-50 hover:text-teal-700"
-                                                        >
-                                                            <svg
-                                                                className="h-4 w-4"
-                                                                fill="none"
-                                                                viewBox="0 0 24 24"
-                                                                stroke="currentColor"
-                                                                strokeWidth={1.8}
-                                                            >
-                                                                <path
-                                                                    strokeLinecap="round"
-                                                                    strokeLinejoin="round"
-                                                                    d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"
-                                                                />
-                                                                <circle cx="12" cy="12" r="3" />
-                                                            </svg>
-                                                            View
-                                                        </button>
+                                                <button
+                                                    type="button"
+                                                    className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 focus:outline-none focus:ring-4 focus:ring-amber-500/10"
+                                                >
+                                                    Edit
+                                                </button>
 
-                                                        {/* Edit */}
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                navigate(
-                                                                    `/admin/hospitals/${hospital.id}/edit`
-                                                                )
-                                                            }
-                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-500 hover:bg-blue-50 hover:text-blue-700"
-                                                        >
-                                                            <svg
-                                                                className="h-4 w-4"
-                                                                fill="none"
-                                                                viewBox="0 0 24 24"
-                                                                stroke="currentColor"
-                                                                strokeWidth={1.8}
-                                                            >
-                                                                <path
-                                                                    strokeLinecap="round"
-                                                                    strokeLinejoin="round"
-                                                                    d="m16 4 4 4M4 20l4-.8L19.5 7.7a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z"
-                                                                />
-                                                            </svg>
-                                                            Edit
-                                                        </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={()=>{handleStatus(hospital.id)}}
+                                                    className="rounded-lg bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-600 transition-all duration-200 hover:bg-rose-100 hover:text-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-500/10"
+                                                >
+                                                    Deactivate
+                                                </button>
 
-                                                        {/* Activate / Deactivate */}
-                                                        <button
-                                                            type="button"
-                                                            disabled={isUpdating}
-                                                            onClick={() =>
-                                                                handleStatusChange(hospital)
-                                                            }
-                                                            className={`inline-flex min-w-[115px] items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                                                                isActive
-                                                                    ? "border-red-200 text-red-600 hover:bg-red-50"
-                                                                    : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                                                            }`}
-                                                        >
-                                                            {isUpdating ? (
-                                                                <>
-                                                                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                                    Updating...
-                                                                </>
-                                                            ) : isActive ? (
-                                                                <>
-                                                                    <svg
-                                                                        className="h-4 w-4"
-                                                                        fill="none"
-                                                                        viewBox="0 0 24 24"
-                                                                        stroke="currentColor"
-                                                                        strokeWidth={1.8}
-                                                                    >
-                                                                        <path
-                                                                            strokeLinecap="round"
-                                                                            strokeLinejoin="round"
-                                                                            d="M18 6 6 18M6 6l12 12"
-                                                                        />
-                                                                    </svg>
-                                                                    Deactivate
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <svg
-                                                                        className="h-4 w-4"
-                                                                        fill="none"
-                                                                        viewBox="0 0 24 24"
-                                                                        stroke="currentColor"
-                                                                        strokeWidth={1.8}
-                                                                    >
-                                                                        <path
-                                                                            strokeLinecap="round"
-                                                                            strokeLinejoin="round"
-                                                                            d="m5 12 4 4L19 6"
-                                                                        />
-                                                                    </svg>
-                                                                    Activate
-                                                                </>
-                                                            )}
-                                                        </button>
+                                            </div>
+                                        </td>
 
-                                                    </div>
-                                                </td>
 
-                                            </tr>
-                                        );
-                                    })}
+                                    </tr>
 
-                                </tbody>
-                            </table>
+                                )
+
+                            })}
+
+                        </tbody>
+
+                    </table>
+
+                    {filtered_hospitals.length === 0 && (
+                        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+                            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                                <span className="text-xl">⌕</span>
+                            </div>
+                            <p className="font-semibold text-slate-700">
+                                No hospitals found
+                            </p>
+                            <p className="mt-1 text-sm text-slate-400">
+                                Try changing your search or status filter.
+                            </p>
                         </div>
                     )}
 
-            </div>
-        </div>
-    );
-};
+                </div>
 
-export default HospitalManagement;
+            </div>
+
+        </div>
+
+    </div>
+);
+
+}
+export default HospitalManagement

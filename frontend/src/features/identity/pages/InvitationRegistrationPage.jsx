@@ -107,7 +107,6 @@ const InvitationRegistrationPage = () => {
     };
 
 
-    // Handle Registration
     const handleSubmit = async (event) => {
         event.preventDefault();
         setError("");

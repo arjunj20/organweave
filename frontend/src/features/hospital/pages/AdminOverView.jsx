@@ -23,7 +23,6 @@ const AdminOverview = () => {
                 </p>
             </div>
 
-            {/* Welcome Section */}
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
 
                 <div className="max-w-2xl">
@@ -44,7 +43,6 @@ const AdminOverview = () => {
 
             </div>
 
-            {/* Quick Access */}
             <div>
                 <h2 className="mb-4 text-lg font-semibold text-slate-800">
                     Quick Access

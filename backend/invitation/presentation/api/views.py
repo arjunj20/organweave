@@ -251,7 +251,6 @@ class InvitationResendView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        # Check whether this user can manage this invitation.
         if request.user.role_name == "system_admin":
 
             if invitation.role_name != "transplant_coordinator":
@@ -401,12 +400,7 @@ class AdminCoordinatorListView(APIView):
 
         coordinators = User.objects.filter(
             role_name=User.Roles.TRANSPLANT_COORDINATOR
-        )
-        count = 0
-
-        for i in coordinators:
-            count+=1
-        
+        )        
 
         search = request.query_params.get("search")
 
@@ -431,13 +425,8 @@ class AdminCoordinatorListView(APIView):
             coordinators,
             many=True
         )
-        count = 0
-        
-        for i in coordinators:
-            count+=1
 
-        return Response(  {"data": serializer.data,
-                           "count": count})
+        return Response(serializer.data)
 
 
 class AdminCoordinatorDetailView(APIView):
