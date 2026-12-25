@@ -18,6 +18,7 @@ class CreateInvitation:
         self.token_hash_provider = token_hash_provider
         self.invitation_repository = invitation_repository
         self.email_sender = email_sender
+        
     @transaction.atomic
     def execute(self):
         token = self.token_provider.generate_invitation_token()

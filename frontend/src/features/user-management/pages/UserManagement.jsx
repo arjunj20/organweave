@@ -28,12 +28,13 @@ function UserManagement() {
             setError("");
 
             const data = await getCoordinators(search, statusFilter);
-            setCoordinators(data["data"]);
+            setCoordinators(data);
             setLength(data["count"])
             
 
         } catch (error) {
             setError("Unable to load coordinators. Please try again.");
+            console.log(error)
         } finally {
             setLoading(false);
         }

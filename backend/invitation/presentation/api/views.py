@@ -201,11 +201,15 @@ class InvitationManagementView(APIView):
 
         invitation_repository = DjangoInvitationRepository()
 
+        search = request.query_params.get("search", "")
+        status_filter = request.query_params.get("status", "")
+
         if request.user.role_name == "system_admin":
 
             invitations = invitation_repository.get_management_invitations(
-                role_names=["transplant_coordinator"]
-            )
+                role_names=["transplant_coordinator"],
+                search=search,
+                status_filter=status_filter)
 
         else:
 

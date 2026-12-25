@@ -1,8 +1,13 @@
 
 import api from "../../../services/api";
 
-export const getInvitations = async () => {
-    const response = await api.get("/invitations/management/");
+export const getInvitations = async (search="", status="") => {
+    const response = await api.get("/invitations/management/",{
+        params:{
+            "search": search,
+            "status":status
+        }
+    });
     return response.data;
 };
 

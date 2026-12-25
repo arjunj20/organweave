@@ -6,6 +6,7 @@ from invitation.domain.interfaces.invitation_repository import InvitationReposit
 from invitation.models import Invitation as InvitationModel
 from django.utils import timezone
 from hospital.models import UserHospital
+from django.db.models import Q
 
 
 
@@ -113,7 +114,7 @@ class DjangoInvitationRepository(InvitationRepository):
             updated_at=timezone.now()
         )
 
-    def get_management_invitations(self, role_names, hospital_id=None):
+    def get_management_invitations(self, role_names, hospital_id=None, search="", status_filter=""):
 
         invitations = InvitationModel.objects.filter(
             role_name__in=role_names
@@ -121,6 +122,17 @@ class DjangoInvitationRepository(InvitationRepository):
 
         if hospital_id is not None:
             invitations = invitations.filter(hospital_id=hospital_id)
+
+        if search:
+            invitations = invitations.filter(
+                Q(email__icontains=search)|
+                Q(hospital__official_name__icontains=search)|
+                Q(role_name__icontains=search)
+            )
+        if status_filter:
+            invitations = invitations.filter(
+                status = status_filter
+            )
 
         return invitations
 
