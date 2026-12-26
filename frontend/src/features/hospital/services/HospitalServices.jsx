@@ -30,3 +30,12 @@ export const getHospitalById = async (hospitalId) => {
     const response = await api.get(`/hospitals/${hospitalId}/`);
     return response.data;
 };
+
+export const updateHospital = async (hospitalId, hospitalData) => {
+    const response = await api.put(
+        `/hospitals/${hospitalId}/update/`,
+        hospitalData
+    );
+
+    return response.data;
+};

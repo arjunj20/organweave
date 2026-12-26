@@ -7,12 +7,18 @@ from invitation.models import Invitation as InvitationModel
 from django.utils import timezone
 from hospital.models import UserHospital
 from django.db.models import Q
+from identity.models import User
 
 
 
 class DjangoInvitationRepository(InvitationRepository):
 
     def create(self, invitation: InvitationEntity) -> InvitationEntity:
+
+        email = invitation.email.strip().lower()
+
+        if User.objects.filter(email__iexact=email).exists():
+            raise ValueError("This email address is already registered.")
 
         invitation_obj = InvitationModel.objects.create(
             id=invitation.id,

@@ -140,10 +140,23 @@ return (
                         </p>
                     </div>
 
-                    <div className="inline-flex w-fit items-center gap-2 rounded-full bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-700">
-                        <span className="h-2 w-2 rounded-full bg-teal-500"></span>
-                        {filtered_hospitals.length} Hospitals
-                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+
+    <div className="inline-flex w-fit items-center gap-2 rounded-full bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-700">
+        <span className="h-2 w-2 rounded-full bg-teal-500"></span>
+        {filtered_hospitals.length} Hospitals
+    </div>
+
+    <button
+        type="button"
+        onClick={() => navigate("/admin/hospitals/register/")}
+        className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-500/20"
+    >
+        <span className="text-lg">+</span>
+        Create Hospital
+    </button>
+
+</div>
 
                 </div>
 
@@ -236,6 +249,7 @@ return (
                                                 </button>
 
                                                 <button
+                                                onClick={() => navigate(`/admin/hospitals/${hospital.id}/edit`)}
                                                     type="button"
                                                     className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 focus:outline-none focus:ring-4 focus:ring-amber-500/10"
                                                 >

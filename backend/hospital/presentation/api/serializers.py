@@ -117,3 +117,19 @@ class HospitalDetailSerializer(serializers.ModelSerializer):
 
     def get_coordinator(self, obj):
         return self.context.get("coordinator")
+
+class UpdateHospitalSerializer(serializers.Serializer):
+
+
+    official_name = serializers.CharField(max_length=255)
+    registration_id = serializers.CharField(max_length=100)
+    status = serializers.ChoiceField(
+        choices=[("ACTIVE", "Active"),("INACTIVE", "Inactive"),]
+    )
+
+    location = HospitalLocationSerializer()
+    contact_info = HospitalContactInfoSerializer()
+    contact_person = HospitalContactPersonSerializer(
+        required=False,
+        allow_null=True
+    )

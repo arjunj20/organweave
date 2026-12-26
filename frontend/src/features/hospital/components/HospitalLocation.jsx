@@ -1,18 +1,17 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import LocationMap from "./LocationMap";
 
 const HospitalLocation = ({ formData, onChange }) => {
     const [mapOpen, setMapOpen] = useState(false);
     const [selectedPosition, setSelectedPosition] = useState(null);
 
-    // Update an individual address field in the parent form.
+
     const handleAddressChange = (event) => {
         const { name, value } = event.target;
         onChange(name, value);
     };
 
-    // Open the map and restore the previously selected coordinates.
     const openMap = () => {
         if (formData.latitude && formData.longitude) {
             setSelectedPosition((previousPosition) => ({
@@ -27,7 +26,6 @@ const HospitalLocation = ({ formData, onChange }) => {
         setMapOpen(true);
     };
 
-    // Confirm the selected map location and update the parent form.
     const confirmLocation = () => {
         if (!selectedPosition) {
             return;
@@ -81,6 +79,24 @@ const HospitalLocation = ({ formData, onChange }) => {
 
         setMapOpen(false);
     };
+
+    useEffect(() => {
+
+    if (formData.latitude && formData.longitude) {
+
+        setSelectedPosition((previousPosition) => ({
+            latitude: Number(formData.latitude),
+            longitude: Number(formData.longitude),
+            address: previousPosition?.address || {},
+        }));
+
+    } else {
+
+        setSelectedPosition(null);
+
+    }
+
+}, [formData.latitude, formData.longitude]);
 
     return (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
