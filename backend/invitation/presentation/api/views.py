@@ -102,7 +102,15 @@ class InvitationCreateView(APIView):
             email_sender=email_sender
         )
 
-        result = create_invitation.execute()
+
+        try:
+
+            result = create_invitation.execute()
+        except ValueError as error:
+            return Response(
+                {"error": str(error)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         return Response(
             {
