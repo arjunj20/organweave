@@ -14,68 +14,160 @@ function CoordinatorInvitationManagement() {
     const [invitations, setInvitations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [searchTerm, setSearchTerm] = useState("");
-    const [showCreateModal, setShowCreateModal] = useState(false);
 
-    // Load invitations
-    const loadInvitations = async () => {
+    const [searchTerm, setSearchTerm] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
+
+    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+
+    const [confirmAction, setConfirmAction] = useState(null);
+    const [actionLoading, setActionLoading] = useState(false);
+
+
+
+    const loadInvitations = async (
+        search = "",
+        status = "",
+        page = 1,
+        showLoader = true
+    ) => {
+
         try {
-            setLoading(true);
+
+            if (showLoader) {
+                setLoading(true);
+            }
+
             setError("");
 
-            const data = await getInvitations();
-            setInvitations(data);
+            const data = await getInvitations(search, status, page);
+
+            setInvitations(data.results);
+            setTotalCount(data.count);
+            setTotalPages(Math.ceil(data.count / 10));
 
         } catch (error) {
+
             setError("Failed to load invitations.");
+
         } finally {
-            setLoading(false);
+
+            if (showLoader) {
+                setLoading(false);
+            }
+
         }
+
     };
 
+
+    // Initial load and filter changes
     useEffect(() => {
-        loadInvitations();
-    }, []);
 
-    // Resend invitation
-    const handleResend = async (id) => {
-        try {
-            await resendInvitation(id);
-
-            alert("Invitation resent successfully.");
-
-            loadInvitations();
-
-        } catch (error) {
-            alert("Failed to resend invitation.");
-        }
-    };
-
-    // Revoke invitation
-    const handleRevoke = async (id) => {
-
-        const confirmRevoke = window.confirm(
-            "Are you sure you want to revoke this invitation?"
+        loadInvitations(
+            debouncedSearch,
+            statusFilter,
+            currentPage
         );
 
-        if (!confirmRevoke) {
+    }, [debouncedSearch, statusFilter, currentPage]);
+
+
+    // Search debounce
+    useEffect(() => {
+
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm);
+        }, 500);
+
+        return () => {
+            clearTimeout(timer);
+        };
+
+    }, [searchTerm]);
+
+
+    // Reset page when search or filter changes
+    useEffect(() => {
+
+        setCurrentPage(1);
+
+    }, [debouncedSearch, statusFilter]);
+
+
+    // Resend invitation
+    const handleResend = (id) => {
+
+        setConfirmAction({
+            type: "resend",
+            id: id
+        });
+
+    };
+
+
+    // Revoke invitation
+    const handleRevoke = (id) => {
+
+        setConfirmAction({
+            type: "revoke",
+            id: id
+        });
+
+    };
+
+
+    // Confirm resend or revoke
+    const handleConfirmAction = async () => {
+
+        if (!confirmAction) {
             return;
         }
 
         try {
-            await revokeInvitation(id);
 
-            alert("Invitation revoked successfully.");
+            setActionLoading(true);
 
-            loadInvitations();
+            if (confirmAction.type === "resend") {
+
+                await resendInvitation(confirmAction.id);
+
+            } else if (confirmAction.type === "revoke") {
+
+                await revokeInvitation(confirmAction.id);
+
+            }
+
+            setConfirmAction(null);
+
+            await loadInvitations(
+                debouncedSearch,
+                statusFilter,
+                currentPage,
+                false
+            );
 
         } catch (error) {
-            alert("Failed to revoke invitation.");
+
+            setError("The requested action failed. Please try again.");
+
+        } finally {
+
+            setActionLoading(false);
+
         }
+
     };
+
 
     // Format date
     const formatDate = (date) => {
+
         if (!date) {
             return "-";
         }
@@ -85,72 +177,101 @@ function CoordinatorInvitationManagement() {
             month: "short",
             year: "numeric"
         });
+
     };
+
 
     // Get initials
     const getInitials = (email) => {
+
         return email
             .split("@")[0]
             .split(/[._-]/)
             .slice(0, 2)
             .map((word) => word.charAt(0).toUpperCase())
             .join("");
+
     };
+
 
     // Format role name
     const getRoleName = (role) => {
+
         return role
             .split("_")
             .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
             .join(" ");
+
     };
 
-    // Search invitations
-    const filteredInvitations = invitations.filter((invitation) => {
-        const search = searchTerm.toLowerCase();
 
-        return (
-            invitation.email.toLowerCase().includes(search) ||
-            (invitation.hospital_name || "").toLowerCase().includes(search) ||
-            invitation.role_name.toLowerCase().includes(search) ||
-            invitation.display_status.toLowerCase().includes(search)
-        );
-    });
+    // Clear filters
+    const handleClearFilters = () => {
+
+        setSearchTerm("");
+        setDebouncedSearch("");
+        setStatusFilter("");
+        setCurrentPage(1);
+
+    };
+
 
     // Loading
     if (loading) {
+
         return (
+
             <div className="flex min-h-64 items-center justify-center">
+
                 <p className="text-sm text-slate-500">
                     Loading invitations...
                 </p>
+
             </div>
+
         );
+
     }
+
 
     // Error
     if (error) {
+
         return (
+
             <div className="rounded-xl border border-red-100 bg-red-50 p-6">
-                <p className="text-sm text-red-600">{error}</p>
+
+                <p className="text-sm text-red-600">
+                    {error}
+                </p>
 
                 <button
-                    onClick={loadInvitations}
+                    onClick={() => loadInvitations(
+                        debouncedSearch,
+                        statusFilter,
+                        currentPage
+                    )}
                     className="mt-3 text-sm font-semibold text-indigo-700"
                 >
                     Try Again
                 </button>
+
             </div>
+
         );
+
     }
 
+
     return (
+
         <div className="space-y-6">
 
             {/* Page Header */}
             <div className="flex flex-wrap items-center justify-between gap-4">
 
                 <div>
+
                     <h1 className="text-2xl font-bold text-slate-800">
                         Invitation Management
                     </h1>
@@ -159,6 +280,7 @@ function CoordinatorInvitationManagement() {
                         Invite and manage OPO Coordinators and Surgeons
                         in your hospital.
                     </p>
+
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -170,32 +292,91 @@ function CoordinatorInvitationManagement() {
                         + Create Invitation
                     </button>
 
+                    {/* Refresh Button */}
                     <button
-                        onClick={loadInvitations}
+                        onClick={() => loadInvitations(
+                            debouncedSearch,
+                            statusFilter,
+                            currentPage
+                        )}
                         className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 hover:border-indigo-500 hover:text-indigo-700"
                     >
                         Refresh
                     </button>
 
                 </div>
-            </div>
-
-            {/* Search */}
-            <div className="relative">
-
-                <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Search by email, role or status..."
-                    className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-700 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                />
-
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
-                    ⌕
-                </span>
 
             </div>
+
+
+            {/* Search and Filters */}
+            <div className="flex flex-col gap-3 sm:flex-row">
+
+                {/* Search */}
+                <div className="relative flex-1">
+
+                    <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(event) => setSearchTerm(event.target.value)}
+                        placeholder="Search by email, hospital or role..."
+                        className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-700 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                    />
+
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                        ⌕
+                    </span>
+
+                </div>
+
+
+                {/* Status Filter */}
+                <div className="sm:w-52">
+
+                    <select
+                        value={statusFilter}
+                        onChange={(event) => setStatusFilter(event.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                    >
+
+                        <option value="">
+                            All Statuses
+                        </option>
+
+                        <option value="PENDING">
+                            Pending
+                        </option>
+
+                        <option value="ACCEPTED">
+                            Accepted
+                        </option>
+
+                        <option value="EXPIRED">
+                            Expired
+                        </option>
+
+                        <option value="REVOKED">
+                            Revoked
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                {/* Clear Filters */}
+                <button
+                    onClick={handleClearFilters}
+                    disabled={!searchTerm && !statusFilter}
+                    className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition hover:border-indigo-500 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    <span className="flex items-center gap-2">
+                        Clear
+                    </span>
+                </button>
+
+            </div>
+
 
             {/* Invitation Table */}
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -205,6 +386,7 @@ function CoordinatorInvitationManagement() {
                     <table className="w-full min-w-[950px] text-left">
 
                         <thead className="bg-slate-50">
+
                             <tr className="border-b border-slate-200">
 
                                 <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -232,26 +414,30 @@ function CoordinatorInvitationManagement() {
                                 </th>
 
                             </tr>
+
                         </thead>
+
 
                         <tbody>
 
-                            {filteredInvitations.length === 0 ? (
+                            {invitations.length === 0 ? (
 
                                 <tr>
+
                                     <td
                                         colSpan="6"
                                         className="px-5 py-12 text-center text-sm text-slate-500"
                                     >
-                                        {searchTerm
+                                        {debouncedSearch || statusFilter
                                             ? "No matching invitations found."
                                             : "No invitations found."}
                                     </td>
+
                                 </tr>
 
                             ) : (
 
-                                filteredInvitations.map((invitation) => (
+                                invitations.map((invitation) => (
 
                                     <tr
                                         key={invitation.id}
@@ -268,6 +454,7 @@ function CoordinatorInvitationManagement() {
                                                 </div>
 
                                                 <div>
+
                                                     <p className="text-sm font-semibold text-slate-800">
                                                         {invitation.email}
                                                     </p>
@@ -275,18 +462,23 @@ function CoordinatorInvitationManagement() {
                                                     <p className="mt-1 text-xs text-slate-400">
                                                         {getRoleName(invitation.role_name)}
                                                     </p>
+
                                                 </div>
 
                                             </div>
 
                                         </td>
 
+
                                         {/* Hospital */}
                                         <td className="px-5 py-5">
+
                                             <p className="text-sm font-medium text-slate-700">
                                                 {invitation.hospital_name || "-"}
                                             </p>
+
                                         </td>
+
 
                                         {/* Status */}
                                         <td className="px-5 py-5">
@@ -311,15 +503,18 @@ function CoordinatorInvitationManagement() {
 
                                         </td>
 
+
                                         {/* Sent Date */}
                                         <td className="px-5 py-5 text-sm text-slate-600">
                                             {formatDate(invitation.last_sent_at)}
                                         </td>
 
+
                                         {/* Expiry Date */}
                                         <td className="px-5 py-5 text-sm text-slate-600">
                                             {formatDate(invitation.expires_at)}
                                         </td>
+
 
                                         {/* Actions */}
                                         <td className="px-5 py-5">
@@ -337,6 +532,7 @@ function CoordinatorInvitationManagement() {
                                                     </button>
 
                                                 )}
+
 
                                                 {invitation.display_status === "PENDING" && (
 
@@ -365,28 +561,162 @@ function CoordinatorInvitationManagement() {
 
                 </div>
 
-                {/* Table Footer */}
-                <div className="flex items-center justify-between border-t border-slate-100 px-5 py-4">
+
+                {/* Pagination Footer */}
+                <div className="flex flex-col gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
 
                     <p className="text-xs text-slate-500">
-                        Showing {filteredInvitations.length} of {invitations.length} invitations
+
+                        Showing {totalCount === 0
+                            ? 0
+                            : (currentPage - 1) * 10 + 1}
+
+                        {" - "}
+
+                        {(currentPage - 1) * 10 + invitations.length}
+
+                        {" of "}
+
+                        {totalCount} invitations
+
                     </p>
+
+
+                    <div className="flex items-center gap-3">
+
+                        <button
+                            onClick={() => setCurrentPage(currentPage - 1)}
+                            disabled={currentPage === 1}
+                            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:border-indigo-500 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Previous
+                        </button>
+
+
+                        <span className="text-sm text-slate-600">
+                            Page {currentPage} of {totalPages}
+                        </span>
+
+
+                        <button
+                            onClick={() => setCurrentPage(currentPage + 1)}
+                            disabled={currentPage === totalPages}
+                            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:border-indigo-500 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Next
+                        </button>
+
+                    </div>
 
                 </div>
 
             </div>
 
+
             {/* Create Invitation Modal */}
             {showCreateModal && (
+
                 <CreateInvitationModal
                     userRole="transplant_coordinator"
                     onClose={() => setShowCreateModal(false)}
-                    onSuccess={loadInvitations}
+                    onSuccess={() => loadInvitations(
+                        debouncedSearch,
+                        statusFilter,
+                        currentPage,
+                        false
+                    )}
                 />
+
+            )}
+
+
+            {/* Resend / Revoke Confirmation Modal */}
+            {confirmAction && (
+
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+
+                    <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+
+                        <div className="mb-4 flex items-center gap-3">
+
+                            <div
+                                className={`flex h-11 w-11 items-center justify-center rounded-full ${
+                                    confirmAction.type === "revoke"
+                                        ? "bg-red-100 text-red-600"
+                                        : "bg-indigo-100 text-indigo-600"
+                                }`}
+                            >
+
+                                <span className="text-xl">
+                                    {confirmAction.type === "revoke" ? "!" : "↻"}
+                                </span>
+
+                            </div>
+
+
+                            <h2 className="text-lg font-semibold text-slate-800">
+
+                                {confirmAction.type === "resend"
+                                    ? "Resend Invitation?"
+                                    : "Revoke Invitation?"}
+
+                            </h2>
+
+                        </div>
+
+
+                        <p className="mb-6 text-sm leading-6 text-slate-600">
+
+                            {confirmAction.type === "resend"
+                                ? "Are you sure you want to resend this invitation? The recipient will receive another invitation email."
+                                : "Are you sure you want to revoke this invitation? The recipient will no longer be able to use this invitation link."}
+
+                        </p>
+
+
+                        <div className="flex justify-end gap-3">
+
+                            <button
+                                type="button"
+                                onClick={() => setConfirmAction(null)}
+                                disabled={actionLoading}
+                                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+
+
+                            <button
+                                type="button"
+                                onClick={handleConfirmAction}
+                                disabled={actionLoading}
+                                className={`rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${
+                                    confirmAction.type === "revoke"
+                                        ? "bg-red-600 hover:bg-red-700"
+                                        : "bg-indigo-600 hover:bg-indigo-700"
+                                }`}
+                            >
+
+                                {actionLoading
+                                    ? "Processing..."
+                                    : confirmAction.type === "resend"
+                                    ? "Yes, Resend"
+                                    : "Yes, Revoke"}
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
             )}
 
         </div>
+
     );
+
 }
 
 export default CoordinatorInvitationManagement;

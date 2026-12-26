@@ -1,11 +1,24 @@
 
 import api from "../../../services/api";
 
-export const getStaff = async (params = {}) => {
+export const getStaff = async (
+    search = "",
+    role = "",
+    status = "",
+    page = 1
+) => {
+
     const response = await api.get("/invitations/staffs/", {
-        params,
+
+        params: {
+            search,
+            role,
+            status,
+            page,
+            page_size: 10
+        }
+
     });
-    console.log(response.data)
 
     return response.data;
 };

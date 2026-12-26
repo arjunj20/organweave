@@ -21,7 +21,7 @@ class InvitationRepository(ABC):
         pass
 
     @abstractmethod
-    def get_management_invitations(self, role_names, hospital_id=None):
+    def get_management_invitations(self, role_names, hospital_id=None, search="", status_filter=""):
         pass
 
     @abstractmethod

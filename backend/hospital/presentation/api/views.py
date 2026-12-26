@@ -93,11 +93,9 @@ class RegisterHospitalView(APIView):
             contact_person=contact_person_dto,
         )
 
-        # Hospital dependencies
         repository = DjangoHospitalRepository()
         code_generator = DjangoHospitalCodeGenerator()
 
-        # Invitation dependencies
         token_provider = DjangoInvitationTokenProvider()
         token_hash_provider = DjangoInvitationTokenHash()
         invitation_repository = DjangoInvitationRepository()
@@ -205,10 +203,8 @@ class HospitalDetailView(APIView):
 
     def get(self, request, hospital_id):
 
-        # Hospital repository
         hospital_repository = DjangoHospitalRepository()
 
-        # Get hospital details
         get_hospital = GetHospital(
             hospital_repository=hospital_repository
         )
@@ -221,11 +217,9 @@ class HospitalDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        # Coordinator and invitation repositories
         user_hospital_repository = DjangoUserHospitalRepository()
         invitation_repository = DjangoInvitationRepository()
 
-        # Get coordinator details
         get_hospital_coordinator = GetHospitalCoordinator(
             user_hospital_repository=user_hospital_repository,
             invitation_repository=invitation_repository
@@ -233,7 +227,6 @@ class HospitalDetailView(APIView):
 
         coordinator = get_hospital_coordinator.execute(hospital_id)
 
-        # Serialize hospital and coordinator details
         serializer = HospitalDetailSerializer(
             hospital,
             context={

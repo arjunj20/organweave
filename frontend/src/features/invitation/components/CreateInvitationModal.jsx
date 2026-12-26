@@ -21,7 +21,6 @@ function CreateInvitationModal({ userRole, onClose, onSuccess }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
-    // Load hospitals only for System Admin
     useEffect(() => {
 
         if (isSystemAdmin) {
@@ -242,7 +241,6 @@ function CreateInvitationModal({ userRole, onClose, onSuccess }) {
 
                     )}
 
-                    {/* Error */}
                     {error && (
 
                         <div className="mb-4 rounded-lg border border-red-100 bg-red-50 p-3">

@@ -32,7 +32,6 @@ class GetHospitalCoordinator:
                 "invitation_status": "ACCEPTED",
             }
 
-        # Coordinator has not registered yet
         invitation = self.invitation_repository.get_latest_by_hospital_and_role(
             hospital_id,
             "transplant_coordinator"

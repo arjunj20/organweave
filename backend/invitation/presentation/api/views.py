@@ -22,6 +22,9 @@ from invitation.infrastructure.email.django_invitation_email_sender import Djang
 from hospital.infrastructure.persistence.django_user_hospital_repository import DjangoUserHospitalRepository
 from invitation.application.use_cases.verify_invitation import VerifyInvitation
 from core.permissions import CanCreateInvitation
+from invitation.presentation.pagination import InvitationPagination
+from invitation.presentation.api.admn_usermanagement_pagination import CoordinatorPagination
+from invitation.presentation.api.coordinator_staff_pagination import CoordinatorStaffPagination
 
 
 
@@ -201,11 +204,15 @@ class InvitationManagementView(APIView):
 
         invitation_repository = DjangoInvitationRepository()
 
+        search = request.query_params.get("search", "")
+        status_filter = request.query_params.get("status", "")
+
         if request.user.role_name == "system_admin":
 
             invitations = invitation_repository.get_management_invitations(
-                role_names=["transplant_coordinator"]
-            )
+                role_names=["transplant_coordinator"],
+                search=search,
+                status_filter=status_filter)
 
         else:
 
@@ -223,15 +230,25 @@ class InvitationManagementView(APIView):
 
             invitations = invitation_repository.get_management_invitations(
                 role_names=["opo_coordinator", "surgeon"],
-                hospital_id=user_hospital.hospital_id
+                hospital_id=user_hospital.hospital_id,
+                search=search,
+                status_filter=status_filter
             )
 
+        paginator = InvitationPagination()
+
+        paginated_invitations = paginator.paginate_queryset(
+            invitations, request
+        )
+
         serializer = InvitationManagementSerializer(
-            invitations,
+            paginated_invitations,
             many=True
         )
 
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        response = paginator.get_paginated_response(serializer.data)
+        response.status_code = status.HTTP_200_OK
+        return response
 
 
 class InvitationResendView(APIView):
@@ -251,7 +268,6 @@ class InvitationResendView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        # Check whether this user can manage this invitation.
         if request.user.role_name == "system_admin":
 
             if invitation.role_name != "transplant_coordinator":
@@ -401,12 +417,7 @@ class AdminCoordinatorListView(APIView):
 
         coordinators = User.objects.filter(
             role_name=User.Roles.TRANSPLANT_COORDINATOR
-        )
-        count = 0
-
-        for i in coordinators:
-            count+=1
-        
+        )        
 
         search = request.query_params.get("search")
 
@@ -427,17 +438,21 @@ class AdminCoordinatorListView(APIView):
 
         coordinators = coordinators.order_by("-created_at")
 
-        serializer = CoordinatorListSerializer(
+        paginator = CoordinatorPagination()
+        paginated_coordinators = paginator.paginate_queryset(
             coordinators,
+            request
+        )
+
+        serializer = CoordinatorListSerializer(
+            paginated_coordinators,
             many=True
         )
-        count = 0
-        
-        for i in coordinators:
-            count+=1
 
-        return Response(  {"data": serializer.data,
-                           "count": count})
+        response = paginator.get_paginated_response(serializer.data)
+        response.status_code = status.HTTP_200_OK
+        return response
+
 
 
 class AdminCoordinatorDetailView(APIView):
@@ -511,6 +526,7 @@ class CoordinatorStaffListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        print("COORDINATOR STAFF VIEW CALLED")
 
         if request.user.role_name != User.Roles.TRANSPLANT_COORDINATOR:
             return Response(
@@ -561,14 +577,21 @@ class CoordinatorStaffListView(APIView):
         ]:
             staff = staff.filter(role_name=role)
 
-        staff = staff.order_by("-created_at")
+        staff = staff.order_by("-created_at", "-id")
 
-        serializer = HospitalStaffListSerializer(
+        paginator = CoordinatorStaffPagination()
+        paginated_staffs = paginator.paginate_queryset(
             staff,
-            many=True
+            request
         )
 
-        return Response(serializer.data)
+        serializer = HospitalStaffListSerializer(
+            paginated_staffs,
+            many=True
+        )
+        response = paginator.get_paginated_response(serializer.data)
+        response.status_code = status.HTTP_200_OK
+        return response
 
 
 class CoordinatorStaffDetailView(APIView):
