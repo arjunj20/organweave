@@ -65,11 +65,11 @@ const HospitalManagement = ()=>{
 
             if (hospital.status.toLowerCase() === "active"){
 
-                new_status = "inactive"
+                new_status = "INACTIVE"
                 
 
             }else{
-                new_status = "active"
+                new_status = "ACTIVE"
             }
 
             await updateHospitalStatus(id, new_status)

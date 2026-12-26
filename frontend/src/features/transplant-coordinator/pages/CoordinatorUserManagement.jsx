@@ -9,14 +9,20 @@ import {
 const CoordinatorUserManagement = () => {
     const [staff, setStaff] = useState([]);
     const [search, setSearch] = useState("");
+    const [role, setRole] = useState("");
     const [accountStatus, setAccountStatus] = useState("");
 
     const [selectedStaff, setSelectedStaff] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [updatingId, setUpdatingId] = useState(null);
+
     const [debouncedSearch, setDebouncedSearch] = useState("");
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+
+    const pageSize = 10;
 
 const loadStaff = async () => {
 
@@ -25,19 +31,16 @@ const loadStaff = async () => {
         setLoading(true);
         setError("");
 
-        const params = {};
+        const data = await getStaff(
+            debouncedSearch,
+            role,
+            accountStatus,
+            currentPage
+        );
 
-        if (search.trim() !== "") {
-            params.search = search.trim();
-        }
+        setStaff(data.results);
 
-         if (accountStatus !== "") {
-            params.status = accountStatus;
-        }
-
-        const data = await getStaff(params);
-
-        setStaff(data);
+        setTotalPages(Math.ceil(data.count / pageSize));
 
     } catch (error) {
 
@@ -54,16 +57,35 @@ const loadStaff = async () => {
 
 };
 
+useEffect(() => {
 
-    useEffect(()=>{
-        const timer = setTimeout(() => {
-            setDebouncedSearch(search);
-        }, 500)
-        return ()=>{
-            clearTimeout(timer)
-        }
-    }, [search])
+    loadStaff();
 
+}, [debouncedSearch, role, accountStatus, currentPage]);
+
+
+useEffect(() => {
+
+    const timer = setTimeout(() => {
+
+        setDebouncedSearch(search);
+
+    }, 500);
+
+    return () => {
+
+        clearTimeout(timer);
+
+    };
+
+}, [search]);
+
+
+useEffect(() => {
+
+        setCurrentPage(1);
+
+    }, [debouncedSearch, role, accountStatus]);
 
 
     const handleViewDetails = async (staffId) => {
@@ -80,7 +102,6 @@ const loadStaff = async () => {
             );
         }
     };
-
 
     const handleStatusChange = async (member) => {
         const nextStatus = !member.is_active;
@@ -116,7 +137,6 @@ const loadStaff = async () => {
         }
     };
 
-    // Role labels
     const getRoleLabel = (roleName) => {
         const roles = {
             opo_coordinator: "OPO Coordinator",
@@ -129,7 +149,6 @@ const loadStaff = async () => {
     return (
         <div className="space-y-6 p-6">
 
-            {/* Page Header */}
             <div>
                 <h1 className="text-2xl font-semibold text-gray-900">
                     User Management
@@ -147,7 +166,6 @@ const loadStaff = async () => {
                 </div>
             )}
 
-            {/* Search and Filters */}
             <div className="grid grid-cols-1 gap-4 rounded-xl border bg-white p-4 md:grid-cols-3">
 
                 <input
@@ -394,7 +412,6 @@ const loadStaff = async () => {
 
                             </div>
 
-                            {/* Hospital Information */}
                             {selectedStaff.hospitals?.length > 0 && (
                                 <div className="border-t pt-5">
 
@@ -441,6 +458,39 @@ const loadStaff = async () => {
                     </div>
                 </div>
             )}
+
+            {/* Pagination */}
+{!loading && staff.length > 0 && (
+
+    <div className="flex flex-col items-center justify-between gap-4 border-t border-gray-100 px-6 py-4 sm:flex-row">
+
+        <p className="text-sm text-gray-500">
+            Page {currentPage} of {totalPages}
+        </p>
+
+        <div className="flex items-center gap-2">
+
+            <button
+                onClick={() => setCurrentPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                Previous
+            </button>
+
+            <button
+                onClick={() => setCurrentPage(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                Next
+            </button>
+
+        </div>
+
+    </div>
+
+)}
 
         </div>
     );

@@ -24,6 +24,7 @@ from invitation.application.use_cases.verify_invitation import VerifyInvitation
 from core.permissions import CanCreateInvitation
 from invitation.presentation.pagination import InvitationPagination
 from invitation.presentation.api.admn_usermanagement_pagination import CoordinatorPagination
+from invitation.presentation.api.coordinator_staff_pagination import CoordinatorStaffPagination
 
 
 
@@ -525,6 +526,7 @@ class CoordinatorStaffListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        print("COORDINATOR STAFF VIEW CALLED")
 
         if request.user.role_name != User.Roles.TRANSPLANT_COORDINATOR:
             return Response(
@@ -575,14 +577,21 @@ class CoordinatorStaffListView(APIView):
         ]:
             staff = staff.filter(role_name=role)
 
-        staff = staff.order_by("-created_at")
+        staff = staff.order_by("-created_at", "-id")
 
-        serializer = HospitalStaffListSerializer(
+        paginator = CoordinatorStaffPagination()
+        paginated_staffs = paginator.paginate_queryset(
             staff,
-            many=True
+            request
         )
 
-        return Response(serializer.data)
+        serializer = HospitalStaffListSerializer(
+            paginated_staffs,
+            many=True
+        )
+        response = paginator.get_paginated_response(serializer.data)
+        response.status_code = status.HTTP_200_OK
+        return response
 
 
 class CoordinatorStaffDetailView(APIView):
