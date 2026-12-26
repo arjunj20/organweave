@@ -46,15 +46,12 @@ const RegisterHospitalPage = () => {
 
     // Common handler for updating form fields
     const handleChange = (name, value) => {
-        setFormData((previousData) => ({
-            ...previousData,
-            [name]: value,
-        }));
+    setFormData((previousData) => ({
+        ...previousData,
+        [name]: value,
+    }));
+};
 
-        setError("");
-    };
-
-    // Validate the form before submitting
     const validateForm = () => {
         const requiredFields = [
             "official_name",
@@ -190,7 +187,6 @@ const RegisterHospitalPage = () => {
 
             const response = await registerHospital(payload);
 
-            // Supports both Axios response and response.data formats
             const result = response?.data ?? response;
 
             setSuccessData(result);

@@ -4,7 +4,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 
-from .serializers import RegisterHospitalSerializer, HospitalListSerializer, HospitalDetailSerializer
+from .serializers import RegisterHospitalSerializer, HospitalListSerializer, HospitalDetailSerializer, UpdateHospitalSerializer
+from hospital.models import Hospital as DjangoHopsital
 
 from hospital.application.dto.register_hospital_dto import (
     RegisterHospitalDTO,
@@ -23,6 +24,8 @@ from hospital.application.use_cases.update_hospital_status import UpdateHospital
 from hospital.application.use_cases.get_hospital import GetHospital
 from hospital.infrastructure.persistence.django_user_hospital_repository import DjangoUserHospitalRepository
 from hospital.application.use_cases.get_hospital_coordinator import GetHospitalCoordinator
+from hospital.application.dto.update_hospital_dto import UpdateHospitalDTO
+from hospital.application.use_cases.update_hospital import UpdateHospital
 
 
 from invitation.infrastructure.security.invitation_token_provider import DjangoInvitationTokenProvider
@@ -31,6 +34,7 @@ from invitation.infrastructure.persistence.invitation_repo_impl import DjangoInv
 from invitation.infrastructure.email.django_invitation_email_sender import DjangoInvitationEmailSender
 from invitation.application.use_cases.create_invitation import CreateInvitation
 from core.permissions import IsSystemAdmin
+
 
 
 
@@ -236,5 +240,86 @@ class HospitalDetailView(APIView):
 
         return Response(
             serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+
+
+class UpdateHospitalView(APIView):
+
+    def put(self, request, hospital_id):
+
+        serializer = UpdateHospitalSerializer(data=request.data)
+
+        if not serializer.is_valid():
+            return Response(
+                serializer.errors,
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        validated_data = serializer.validated_data
+
+        location_data = validated_data["location"]
+
+        location_dto = HospitalLocationDTO(
+            country=location_data["country"],
+            state=location_data["state"],
+            district=location_data["district"],
+            city=location_data["city"],
+            postal_code=location_data["postal_code"],
+            address_line_1=location_data["address_line_1"],
+            address_line_2=location_data.get("address_line_2", ""),
+            latitude=location_data["latitude"],
+            longitude=location_data["longitude"],
+        )
+
+        contact_info_data = validated_data["contact_info"]
+
+        contact_info_dto = HospitalContactInfoDTO(
+            official_email=contact_info_data["official_email"],
+            official_phone=contact_info_data["official_phone"],
+        )
+
+        contact_person_data = validated_data.get("contact_person")
+
+        contact_person_dto = None
+
+        if contact_person_data is not None:
+            contact_person_dto = HospitalContactPersonDTO(
+                full_name=contact_person_data["full_name"],
+                designation=contact_person_data["designation"],
+                email=contact_person_data["email"],
+                phone=contact_person_data["phone"],
+            )
+
+        dto = UpdateHospitalDTO(
+            hospital_id=hospital_id,
+            official_name=validated_data["official_name"],
+            registration_id=validated_data["registration_id"],
+            status=validated_data["status"],
+            location=location_dto,
+            contact_info=contact_info_dto,
+            contact_person=contact_person_dto,
+        )
+
+        hospital_repository = DjangoHospitalRepository()
+
+        use_case = UpdateHospital(
+            hospital_repo=hospital_repository
+        )
+
+        updated_hospital = use_case.execute(dto)
+
+        if updated_hospital is None:
+            return Response(
+                {"error": "Hospital not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(
+            {
+                "message": "Hospital updated successfully",
+                "hospital_id": str(updated_hospital.id),
+            },
             status=status.HTTP_200_OK
         )

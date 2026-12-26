@@ -29,3 +29,9 @@ class HospitalRepository(ABC):
     @abstractmethod
     def get_by_id(self, hospital_id):
         pass
+
+    @abstractmethod
+    def update_hospital(
+        self, hospital_id, hospital:Hospital, location:HospitalLocation, contact_info:HospitalContactInfo, contact_person: HospitalContactPerson | None
+    ):
+        pass

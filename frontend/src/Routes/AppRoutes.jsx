@@ -32,6 +32,7 @@ import TransplantCoordinatorLayout from "../Layouts/TransplantCoordinatorLayout"
 import CoordinatorDashboard from "../features/transplant-coordinator/pages/CoordinatorDashboard";
 import CoordinatorInvitationManagement from "../features/invitation/pages/CoordinatorInvitationManagement";
 import CoordinatorUserManagement from "../features/transplant-coordinator/pages/CoordinatorUserManagement";
+import EditHospitalPage from "../features/hospital/pages/EditHospitalPage";
 
 
 const AppRoutes = () => {
@@ -126,6 +127,9 @@ const AppRoutes = () => {
                         path="hospitals/register"
                         element={<RegisterHospitalPage />}
                     />
+                    <Route
+                    path="/admin/hospitals/:hospitalId/edit"
+                    element={<EditHospitalPage />} />
 
                     <Route
                         path="hospitals/:hospitalId"
